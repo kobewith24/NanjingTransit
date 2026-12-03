@@ -9,7 +9,7 @@
   inset: 0;
   border-radius: inherit;
   pointer-events: none;
-  background: linear-gradient(180deg, #fffffff6, #ffffffe9 52%, #ffffffdb);
+  background: linear-gradient(180deg, #fffffff6, #fffffff2 52%, #ffffffec);
 }
 @media (min-width:881px) {
   #form:has(#itinerary:not([hidden])) :is(.journey,.controls) { visibility: hidden; }
@@ -50,7 +50,9 @@
  .header-inner p{font-size:12px;margin:1px 0 0}
  .credit{bottom:20px;padding:1px 7px}
  .mark{width:39px;height:43px;font-size:26px}
- header+main{margin-top:-14px;padding-bottom:5px}
+ /* Share spare height above and below the planner without zooming the photo. */
+ body{display:grid;grid-template:auto 1fr / minmax(0,1fr);min-height:100dvh}
+ header+main{align-self:center;width:100%;margin:-14px auto 0;padding-bottom:5px}
  .search-panel{padding:clamp(12px,2vh,22px) 24px}
  #form{row-gap:clamp(8px,1.8vh,16px)}
  .controls{gap:clamp(7px,1.4vh,14px) 11px}

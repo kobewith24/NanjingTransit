@@ -143,12 +143,9 @@ body.map-open{overflow:hidden}
   z-index: -1;
   pointer-events: none;
   background:
-    linear-gradient(105deg, #192f5261, #22375038 54%, #14294044),
-    #536775 url("/sipailou-autumn.jpg") center bottom / cover no-repeat;
-}
-/* Show the empty foreground, with the distant walkers behind the panel. */
-@media (min-width: 881px) and (min-aspect-ratio: 1/1) {
-  .landscape { background-size: cover, clamp(100vw, 332vh, 174vw) auto; }
+    linear-gradient(105deg, #192f5236, #22375015 54%, #14294026),
+    #536775 url("/sipailou-autumn.jpg?v=231") center bottom / cover no-repeat;
+  filter: contrast(1.11);
 }
 /* Continue the banner's dark edges over the trees without softening the photo. */
 .landscape + header { position: relative; }
@@ -157,7 +154,7 @@ body.map-open{overflow:hidden}
   pointer-events: none;
   position: absolute;
   inset: 100% 0 auto;
-  height: clamp(96px, 23vh, 260px);
+  height: clamp(36px, 7vh, 80px);
   background: linear-gradient(90deg, #20314b, #43546e 24%, #8793a1 55%, #677281 88%, #202833 98%);
   mask-image: linear-gradient(#000, #0007 35%, transparent);
 }
