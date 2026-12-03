@@ -1,0 +1,109 @@
+# 南京通勤 · NanjingTransit
+
+给定起点、终点和出发时间，比较南京及周边六市的公共交通路线。规划器把步行、公交、地铁和需单独购票的城际班车连起来，逐段计算到站时间，检查能否赶上下一班车。
+
+**覆盖城市**　南京、扬州、镇江、常州、滁州、马鞍山、宣城  
+**技术栈**　Java 21 · Spring Boot 3.5 · Maven · JavaScript · MapLibre GL JS · Leaflet
+
+![从扬州市图书馆到南京总统府的路线，左侧展示接驳、候车与乘车时间](docs/route-preview.jpg)
+
+## 快速启动
+
+安装 JDK 21 和 Maven 3.9。仓库使用 SHA-256，克隆需要支持该格式的 Git 客户端。公交线网、步行路网和班次资料随仓库提供。首次构建需联网下载 Maven 依赖，运行本地规划无需数据库、Python 或地图密钥。
+
+```sh
+git clone https://github.com/kobewith24/NanjingTransit.git
+cd NanjingTransit
+mvn package
+java -Xmx1536m -jar target/nanjing-transit-2.2.5.jar
+```
+
+Windows 用户也可以在项目目录运行 `.\run.ps1`。脚本在缺少 JAR 时自动构建。修改源码后先停止旧进程，再运行 `mvn package`。
+
+浏览器打开 [南京通勤](http://127.0.0.1:8765/)。默认监听本机，在线底图与公交到站预报需要网络连接。
+
+## 试一条路线
+
+1. 选择「指定时间预测」，设为下一个工作日的 15:44。
+2. 输入「扬州市图书馆」和「总统府」，也可以在地图选点并拖动图钉。
+3. 选择「最早到达」，步行上限设为 5 公里，点击「查询路线」。
+4. 悬停方案或地图线路查看详情，点击方案固定侧栏，按 `Esc` 返回。标有「票」的方案需要另购车票。
+
+可以把出发时间调晚十分钟，观察错过班车后到达时间和首选路线如何变化。地图按线路区分地铁颜色，公交用双线，步行用虚线，并标出乘降、换乘站和已知出入口。
+
+## 路线如何计算
+
+| 查询方式 | 采用的数据 |
+| --- | --- |
+| 实时查询 | 以当前时间出发，匹配公交站点、方向和到站预报。有授权时可使用高德路线与路速。缺少预报时显示估算依据，可选每分钟刷新。 |
+| 指定时间预测 | 使用本地线网、分时道路指数、班表及已积累的历史观测。区分工作日、周末、节假日和调休补班，逐段更新预计上车时间。 |
+
+- **步行接驳** 使用 OpenStreetMap 有向路网和多源 A* 搜索，结合地铁出入口计算绕行距离。首尾短于 50 米的接驳略去，中途换乘保留。缺少内部道路或通道资料时标注估算。
+- **换乘搜索** 按乘车段数逐轮扩展。同城通常最多 4 段，直线距离超过 20 公里时最多 6 段，跨市最多 9 段。城际班车至少预留 10 分钟进站，错过末班不跨夜续乘。
+- **排序** 可选最早到达、步行最少或换乘最少。分别比较购票与普通方案，剔除同时多耗时超过 1 小时、路程超过同类最快方案 1.5 倍且换乘更多的绕行方案，最多返回 5 条。
+- **历史估算** 实时查询产生的可用预报和路况快照写入本地 `data/observations.jsonl`。按线路、方向、站点、小时和日期类型匹配，至少覆盖 3 天后，先取每日中位数，再跨日期取中位数。观测文件不随仓库分发。
+
+## 数据覆盖与误差
+
+| 资料 | 当前版本 |
+| --- | --- |
+| [七市公交站序](src/main/resources/static/region-bus.tsv) | 5,263 条定向站序，含往返与区间车，主要来自 2025 年线网 |
+| [枢纽班次](src/main/resources/static/hub-times.tsv) | 204 个方向有班距、首末班或逐班时刻 |
+| [城际发车记录](src/main/resources/static/coaches.tsv) | 26 组上下车点、149 条记录，含 2026 年 12 月售票快照和 8 月机场班表 |
+| [分时路况](src/main/resources/static/region-roads.tsv) | 南京、扬州、镇江、常州的主城区道路指数，取 2026 年 11 月 26 日至 12 月 2 日与 2025 年同期参考值 |
+| [跨市车流](src/main/resources/static/corridor-flow.tsv) | 统计口径各异，仅供查阅，不直接换算成公交车速 |
+
+**两种模式的城际班车都采用参考时刻表。** 票价、余票、临时停运及机场班车乘车资格需要向运营方确认。滁州、马鞍山、宣城缺少同口径分时路速。预测精度尚未经独立乘车记录验证。线网缺口、步行上限及搜索范围都会影响结果，暂不含国铁。
+
+[数据来源、计算口径和许可](src/main/resources/static/data-sources.html) · [未参与规划的待核实记录](src/main/resources/static/pending.tsv)
+
+## 可选配置
+
+在启动前设置环境变量。高德地图和高德路线服务可独立配置。
+
+| 环境变量 | 用途 |
+| --- | --- |
+| `PORT` | 本机端口，默认 `8765` |
+| `AMAP_JS_KEY`、`AMAP_JS_CODE` | 高德 JS API 地图与逆地理编码，需配置域名白名单。安全码由服务端代理附加。 |
+| `AMAP_WEB_KEY` | 实时模式使用高德 Web 服务生成候选路线 |
+| `AMAP_TRAFFIC_ENABLED` | 设为 `true` 以查询路速，需要对应的高德交通态势权限 |
+| `APIZERO_KEY` | 极数本源公交预报令牌。应用对单次查询设置站点预算，匿名最多 5 个，配置后最多 16 个。 |
+
+默认地图使用 OpenFreeMap，加载失败时尝试 Leaflet 街道图和本地地铁图层。请将服务密钥留在本机环境中。[高德配置说明](https://lbs.amap.com/api/javascript-api-v2/guide/abc/jscode)
+
+## 接口
+
+```sh
+curl -G http://127.0.0.1:8765/api/routes \
+  --data-urlencode "origin=明故宫" \
+  --data-urlencode "destination=总统府" \
+  -d "mode=live" -d "preference=fast" -d "maxWalk=3000"
+```
+
+`maxWalk` 的单位为米。`preference` 接受 `fast`、`walk`、`transfers`。使用 `mode=forecast` 时传入未来的北京时间 `departure`，格式为 `YYYY-MM-DDTHH:mm`。本地选点支持 `wgs:经度,纬度`。结果包含路线分段、地图轨迹、时间来源和数据限制。
+
+`GET /api/status` 查看服务状态，`GET /api/map/names?q=站名` 查询地点建议。
+
+## 测试与数据重建
+
+运行 `mvn test` 验证换乘衔接、错过末班、分季班表、路径排序、历史观测和接口行为。启动服务后，可选用 Python 和 `requests` 运行 `python tools/check_region.py`，检查七个代表地点间 42 个方向的连通性、排序和步行上限。
+
+`src/main/java/cn/njtransit` 包含查询服务和规划器，`src/main/resources/network` 存放预处理路网，`src/main/resources/static` 存放前端和可下载的数据表。
+
+<details>
+<summary>离线重建所需资料</summary>
+
+将 CPTOND-2025 的 nanking、yangzhou、zhenjiang、changzhou、ma_on_shan、chuzhou、xuancheng 七市公交与常州地铁 shapefile 及对应 DBF 解压到 .cache/sources。此目录还需包含原有的 Nanjing-L.json、route_frequency_sources.csv、Geofabrik 的 jiangsu.osm.pbf 和 anhui.osm.pbf，以及 DataV.GeoAtlas 的江苏、安徽省市级边界 320000.json、340000.json。
+
+使用 Node.js 运行 tools/build_region.cjs。安装 pyosmium 4 和 Pillow 后依次运行 tools/extract_rail.py、tools/build_network.py、tools/build_foot.py、tools/build_access.py、tools/export_records.py。
+
+城际和枢纽数据分别由 `tools/build_coaches.py` 和 `tools/build_hub_times.py` 编译，还需要对应的售票、机场班表和公交站点快照。原始缓存未随仓库分发。更改站序后应重新生成步行图和出入口索引，再运行测试。
+
+</details>
+
+## 第三方资料与署名
+
+- 公交与轨道资料采用 CC BY 4.0。见 [Wang 等的 CPTOND-2025](https://doi.org/10.6084/m9.figshare.29377427) 和 [Cheng、Verma、Cats 的 East Asian Metro Dataset](https://github.com/hanyuchengatdelft/east-asian-metro-dataset)。
+- 地图与步行路网 © OpenStreetMap contributors，衍生数据库遵循 [ODbL](https://www.openstreetmap.org/copyright)。底图由 [OpenFreeMap](https://openfreemap.org/) 提供，© [OpenMapTiles](https://openmaptiles.org/)。
+- [玄武湖全景](https://commons.wikimedia.org/wiki/File:Nanjing_-_Skyline_from_Xuanwu_Lake.jpg) © Ecelan，[南京梅花山](https://commons.wikimedia.org/wiki/File:2019南京梅花山梅花02.jpg) © 西安兵马俑。照片及其裁切、调色版本遵循 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)。
+- 前端依赖的许可文件随 [vendor 目录](src/main/resources/static/vendor) 提供。

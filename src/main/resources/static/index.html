@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#293f60"><title>南京通勤 · 换乘规划</title><link rel="stylesheet" href="/app.css?v=225"><link rel="stylesheet" href="/vendor/leaflet.css"><script defer src="/vendor/leaflet.js"></script><script defer src="/vendor/coordtransform.js"></script><link rel="stylesheet" href="/vendor/maplibre-gl.css"><script defer src="/vendor/maplibre-gl.js"></script><script defer src="/route-layer.js"></script><script defer src="/region-map.js"></script><script defer src="/map-picker.js"></script><script defer src="/app.js"></script><link rel="stylesheet" href="/workspace.css?v=225"></head>
+<body><div class="landscape" aria-hidden="true"></div><header><div class="header-inner"><span class="mark" aria-hidden="true">宁</span><div><h1>南京通勤</h1><p>地铁 · 公交 · 步行</p></div>
+<a class="credit" href="/data-sources.html#photo">玄武湖 · 梅花山　摄影署名</a></div></header>
+<main><section class="search-panel">
+<form id="form"><div class="journey"><div class="modes"><label><input type="radio" name="mode" value="live" checked> 实时查询</label><label><input type="radio" name="mode" value="forecast"> 指定时间预测</label></div>
+<p id="availability" class="hint"></p>
+<div class="places"><label>起点<input name="origin" value="明故宫" maxlength="80" list="place-names" required></label><button type="button" id="swap" title="互换起点和终点" aria-label="互换起点和终点">⇅</button><label>终点<input name="destination" value="总统府" maxlength="80" list="place-names" required></label></div>
+<datalist id="place-names"></datalist><p class="region-tip">输入城市和站名，或在地图上选点　<a href="/data-sources.html#coverage">七市数据</a></p></div>
+<div id="map-panel"><div class="map-tools"><div class="picks"><button type="button" id="pick-origin" aria-pressed="true">地图选起点</button><button type="button" id="pick-destination" aria-pressed="false">地图选终点</button></div><select id="region-focus" aria-label="定位城市或查看七市总览" disabled><option value="" hidden>定位城市</option><option value="all">七市总览</option></select><button type="button" id="center-pick" disabled>选准星处</button><button type="button" id="overview">全程总览</button><button type="button" id="expand-map" aria-pressed="false">展开地图</button></div>
+<div id="route-tabs" role="group" aria-label="地图路线方案" hidden></div>
+<div class="map-frame"><div id="picker" aria-label="南京及周边六市选点地图"></div><canvas id="region-layer" aria-hidden="true"></canvas><canvas id="route-path" role="img" hidden></canvas><span class="aim" aria-hidden="true"></span></div><div id="route-key" aria-live="polite" hidden></div><div class="map-info"><span class="hint" id="map-source">地图加载中…</span><p id="map-hint" class="hint" aria-live="polite"></p><button type="button" id="to-detail" hidden>查看详情</button></div><p class="hint" id="tile-note" hidden>街道底图加载受限，仍可使用本地地铁线网选点。</p></div>
+<div class="controls">
+<label id="depart-control" hidden>出发时间（北京时间）<input type="datetime-local" name="departure" step="60"></label><label>排序方式<select name="preference"><option value="fast">最早到达</option><option value="walk">步行最少</option><option value="transfers">换乘最少</option></select></label>
+<label>步行上限<select name="maxWalk"><option value="500">500 米</option><option value="1000">1 公里</option><option value="3000">3 公里</option><option value="5000" selected>5 公里</option><option value="50000">50 公里</option></select></label>
+<div id="refresh-control"><label><input id="refresh" type="checkbox"> 每分钟刷新实时路线</label>
+<p class="hint">页面隐藏时暂停。</p></div>
+<button type="submit" id="submit">查询路线</button><p id="query-error" role="alert" hidden></p>
+<div class="result-meta"><span id="stamp"></span><button id="evidence" type="button" hidden>查询依据</button></div>
+<p id="status" role="status">选择起终点后查询。</p></div>
+<aside id="itinerary" aria-label="路线详情" hidden>
+  <div class="side-head"><b id="results">路线详情</b><button id="close-side" type="button">返回查询 ×</button></div>
+  <div id="side-scroll" tabindex="0"><div id="cards"></div>
+  <details id="basis"><summary>查询依据与数据限制</summary><p id="context" hidden></p><div id="decision" hidden></div><ul id="notes"></ul>
+  <a href="/data-sources.html">数据来源与覆盖说明</a></details></div>
+</aside>
+</form></section></main></body></html>

@@ -1,0 +1,44 @@
+package cn.njtransit;
+
+import java.util.Map;
+import java.util.concurrent.CompletionException;
+import org.springframework.http.*;
+import org.springframework.web.bind.annotation.*;
+
+@RestController
+@RequestMapping("/api")
+class Api {
+    private final TransitService service;
+    private final Amap amap;
+    private final LocalNetwork network;
+    Api(TransitService service,Amap amap,LocalNetwork network) { this.service=service; this.amap=amap; this.network=network; }
+    @GetMapping("/map/stops")
+    java.util.List<LocalNetwork.MapStop> mapStops(@RequestParam double lng,@RequestParam double lat,@RequestParam(defaultValue="1800") int radius) {
+        return network.around(lng,lat,radius);
+    }
+
+    @GetMapping("/map/names")
+    java.util.List<String> suggest(@RequestParam String q) {return network.suggest(q);}
+
+    @GetMapping("/status")
+    Map<String,Object> status() { return Map.of("status","UP","cityRoutingConfigured",amap.configured(),"city","南京"); }
+
+    @GetMapping("/routes")
+    ResponseEntity<Model.Result> routes(@RequestParam(defaultValue="明故宫") String origin,
+            @RequestParam(defaultValue="总统府") String destination,@RequestParam(defaultValue="live") String mode,
+            @RequestParam(defaultValue="") String departure,@RequestParam(defaultValue="5000") int maxWalk,
+            @RequestParam(defaultValue="fast") String preference) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                .body(service.plan(origin.strip(),destination.strip(),mode,departure,maxWalk,preference));
+    }
+
+    @ExceptionHandler({IllegalArgumentException.class,MissingKey.class,ProviderError.class,CompletionException.class})
+    ResponseEntity<Map<String,String>> error(RuntimeException e) {
+        Throwable cause=e;
+        while (cause instanceof CompletionException && cause.getCause()!=null) cause=cause.getCause();
+        int status=cause instanceof IllegalArgumentException ? 400 : cause instanceof MissingKey ? 503 : 502;
+        String message=cause instanceof IllegalArgumentException || cause instanceof MissingKey || cause instanceof ProviderError
+                ? cause.getMessage() : "路线数据暂不可用";
+        return ResponseEntity.status(status).body(Map.of("message",message));
+    }
+}

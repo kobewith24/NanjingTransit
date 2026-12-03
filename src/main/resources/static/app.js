@@ -1,0 +1,321 @@
+const form = document.querySelector('#form');
+const select = id => document.getElementById(id);
+const time = value => new Date(value).toLocaleTimeString('zh-CN', {timeZone:'Asia/Shanghai',hour:'2-digit',minute:'2-digit',hour12:false});
+
+let cityRouting = false;
+let active;
+let refreshTimer;
+let liveSubmitted=false;
+function scheduleRefresh() {
+  clearTimeout(refreshTimer);
+  if (document.hidden || !liveSubmitted || !select('refresh').checked || form.elements.mode.value!=='live') return;
+  refreshTimer=setTimeout(()=>{if(form.checkValidity()) plan(true);},60000);
+}
+document.addEventListener('visibilitychange',scheduleRefresh);
+select('refresh').addEventListener('change',scheduleRefresh);
+function element(tag, text, cls) {
+  const node = document.createElement(tag);
+  if (text !== undefined) node.textContent = text;
+  if (cls) node.className = cls;
+  return node;
+}
+function optionsChanged() {
+  const predictive=form.elements.mode.value==='forecast';
+  select('depart-control').hidden=!predictive;
+  form.elements.departure.required=predictive;
+  form.elements.departure.disabled=!predictive;
+  select('refresh-control').hidden=predictive;
+  if (predictive && !form.elements.departure.value) {
+    const tomorrow=new Date(Date.now()+86400000+8*3600000);
+    form.elements.departure.value=tomorrow.toISOString().slice(0,10)+'T08:00';
+  }
+  select('availability').textContent=predictive ? '按日期和时段估算，预测精度尚未实测。' :
+    cityRouting ? '使用当前公交预报和高德候选路线。' : '查询当前公交预报。跨市购票班车按参考时刻表估算。';
+}
+const tabs=select('route-tabs');
+const cards=select('cards');
+let chosen;
+const minutes=route=>Math.max(1,Math.round(route.seconds/60));
+const distance=m=>m<1000 ? m+' 米' : (m/1000).toFixed(1)+' 公里';
+function reveal(node,block){
+  const behavior=matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth';
+  node.scrollIntoView({block,behavior});
+}
+const side=select('itinerary'),pane=select('side-scroll');
+let tabTimer, pinned=false, suppressUntil=0;
+function hideSide(){
+  clearTimeout(tabTimer);
+  side.hidden=true;
+  pinned=false;
+  suppressUntil=performance.now()+220;
+  select('to-detail').setAttribute('aria-expanded','false');
+}
+function showSide(pin=false,basis=false){
+  if(!basis&&!cards.children.length)return;
+  if(pin)pinned=true;
+  if(side.hidden || basis){
+    side.hidden=false;
+    select('to-detail').setAttribute('aria-expanded','true');
+    select('basis').open=basis;
+    pane.scrollTop=basis?select('basis').offsetTop-pane.offsetTop:0;
+  }
+}
+select('to-detail').onclick=()=>{showSide(true);select('close-side').focus({preventScroll:true})};
+select('evidence').onclick=()=>showSide(true,true);
+select('close-side').onclick=()=>{
+  hideSide();
+  (select('to-detail').hidden?select('evidence'):select('to-detail')).focus({preventScroll:true});
+};
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'&&!side.hidden){e.stopPropagation();select('close-side').click()}
+},true);
+form.addEventListener('pointerleave',()=>{if(!pinned&&!side.contains(document.activeElement))hideSide()});
+document.addEventListener('pointerdown',e=>{
+  if(!side.hidden&&!side.contains(e.target)&&!tabs.contains(e.target))hideSide();
+});
+document.addEventListener('route-hover',()=>{if(performance.now()>suppressUntil)showSide()});
+function busy(on){
+  select('submit').disabled=on;
+  select('submit').textContent=on?'查询中…':'查询路线';
+  cards.setAttribute('aria-busy',String(on));
+}
+function resetResults(){
+  clearRoutes();
+  select('decision').hidden=select('context').hidden=select('query-error').hidden=true;
+  select('notes').replaceChildren();
+  select('stamp').textContent='';
+}
+function clearRoutes(){
+  hideSide();select('evidence').hidden=true;
+  cards.replaceChildren();
+  tabs.replaceChildren();
+  select('to-detail').hidden=tabs.hidden=true;
+  chosen=null;
+  mapPicker.clear();
+}
+const signature=route=>JSON.stringify(route.steps.map(s=>[s.mode,s.line,s.direction,s.from,s.to]));
+function renderRoutes(data,previous){
+  if(!data.routes.length)return;
+  function activate(index,open=true){
+    const route=data.routes[index];
+    chosen=signature(route);
+    for(let j=0;j<data.routes.length;j++){
+      cards.children[j].classList.toggle('selected',j===index);
+      tabs.children[j].setAttribute('aria-pressed',String(j===index));
+      if(open)cards.children[j].open=j===index;
+    }
+    select('to-detail').textContent='方案 '+(index+1)+' 详情';
+    pane.scrollTop=0;select('basis').open=false;
+    mapPicker.show(route,data.crs);
+  }
+  select('to-detail').hidden=tabs.hidden=false;
+  data.routes.forEach((route,index)=>{
+    const tab=element('button');
+    tab.append(element('span','方案 '+(index+1)),element('b',minutes(route)+' 分'));
+    if(route.steps.some(s=>s.line.endsWith('（购票）')))tab.append(element('i','票','fare-tag'));
+    tab.title=route.steps.filter(s=>s.mode!=='WALK').map(s=>s.line).join(' → ') || '步行';
+    tab.setAttribute('aria-label','方案 '+(index+1)+'，约 '+minutes(route)+' 分钟，'+tab.title);
+    tab.type='button';
+    tab.removeAttribute('title');
+    tab.setAttribute('aria-controls','itinerary');
+    function preview(pin){
+      if(tab.getAttribute('aria-pressed')!=='true')activate(index);
+      showSide(pin);
+    }
+    tab.addEventListener('pointerenter',e=>{
+      if(!pinned&&e.pointerType==='mouse')tabTimer=setTimeout(()=>preview(false),140);
+    });
+    tab.addEventListener('pointerleave',()=>clearTimeout(tabTimer));
+    tab.addEventListener('click',()=>preview(true));
+    tabs.append(tab);
+    const card=showRoute(route,index,data,step=>{
+      if(matchMedia('(max-width:880px)').matches) hideSide();
+      routeLayer.fit(step);
+      select('overview').focus({preventScroll:true});
+      reveal(select('map-panel'),'center');
+    });
+    card.addEventListener('click',e=>{
+      if(!e.target.closest('button') && !card.classList.contains('selected'))activate(index,false);
+    });
+    const locate=element('button','在地图上查看','see-map');
+    locate.type='button';
+    locate.addEventListener('click',()=>{
+      activate(index);
+      tab.focus({preventScroll:true});
+      reveal(select('map-panel'),'center');
+    });
+    card.querySelector('.detail-bar').append(locate);
+    cards.append(card);
+  });
+  activate(Math.max(0,data.routes.findIndex(route=>signature(route)===previous)));
+}
+function showRoute(route, index, {crs,mode},focusWalk) {
+  // Forecast times and durations use the same rounding. Keep live boarding times in their actual minute.
+  const clock=value=>time(mode==='forecast'?Math.round(Date.parse(value)/60000)*60000:value);
+  const card = element('details',undefined,'card'); card.open = index === 0;
+  const summary = element('summary');
+  const timing=element('h3');
+  timing.append(element('b','方案 '+(index+1),'plan-number'),'约 ',element('strong',minutes(route)), ' 分钟',
+    element('span',clock(route.arrival)+' 到达'));
+  summary.append(timing);
+  const modes = element('div',undefined,'summary-line');
+  const steps=route.steps.filter(s=>!(s.mode==='WALK' && s.board===s.end && s.meters===0 && s.from===s.to));
+  const internal=s=>s.mode==='WALK' && !s.meters && s.waitSeconds===0 && s.from===s.to;
+  for (const step of steps) {
+    if(internal(step)||step.mode==='WALK'&&steps.some(s=>s.mode!=='WALK'))continue;
+    const sequence=element('span',undefined,'sequence');
+    if(modes.childNodes.length)sequence.append(element('span','›','next-leg'));
+    const pill=element('span',step.line,'pill route-swatch '+(step.mode==='WALK'?'dashed':step.mode==='BUS'?'bus-mark':''));
+    pill.style.setProperty('--stroke',routeLayer.colour(step));
+    sequence.append(pill);modes.append(sequence);
+  }
+  const transfer=route.transfers?'换乘 '+route.transfers+' 次':steps.some(s=>s.mode!=='WALK')?'无需换乘':'全程步行';
+  summary.append(modes,element('p',transfer+(route.walkMeters?'　·　步行 '+distance(route.walkMeters):''),'meta'));
+  const totals={WALK:0,COACH:0,BUS:0,METRO:0,wait:0,change:0};
+  for(const s of route.steps){
+    totals.wait+=s.waitSeconds;
+    totals[s.line.endsWith('（购票）')?'COACH':internal(s)?'change':s.mode]+=(Date.parse(s.end)-Date.parse(s.board))/1000;
+  }
+  const durations=Object.entries({WALK:'步行',change:'换乘',wait:'候车',COACH:'城际客运',BUS:'公交乘行',METRO:'地铁乘行'})
+    .filter(([k])=>totals[k]>0).map(([k,name])=>name+' '+(totals[k]/60).toFixed(1));
+  const breakdown=element('p',undefined,'breakdown');
+  for(const item of durations) breakdown.append(element('span',item+' 分钟'));
+  const detailBar=element('div',undefined,'detail-bar');
+  detailBar.append(breakdown);
+  const list = element('ol',undefined,'details');
+  function endpoint(text,k,mode) {
+    const node=element('span',text);
+    if(k) node.className=k;
+    if(k && mode==='WALK' && mapPicker.picked(k)){
+      node.textContent=form.elements[k].value;
+      node.dataset.endpoint=k;
+    }
+    return node;
+  }
+  for (const [i,step] of steps.entries()) {
+    const row=element('li');
+    const heading=element('div',undefined,'leg-title');
+    const walk=step.mode==='WALK';
+    const via=walk && i>0 && i<steps.length-1;
+    let title=step.line;
+    if(via) title=internal(step)?(steps[i-1].mode==='METRO' && steps[i+1].mode==='METRO'?'站内换乘':'同站换乘'):'步行换乘';
+    heading.append(element('b',title));
+    if(walk && step.meters){
+      heading.append(element('span',distance(step.meters)));
+      if(step.shape.length>=2){
+        const focus=element('button','放大此段','focus-walk');
+        focus.type='button';
+        focus.onclick=()=>focusWalk(step);
+        heading.append(focus);
+      }
+    }
+    if(step.direction)heading.append(element('span','往 '+step.direction));
+    if(crs==='WGS84' && step.mode==='METRO' && step.shape.length>1)
+      heading.append(element('span',(step.shape.length-1)+' 站'));
+    row.style.setProperty('--leg',routeLayer.colour(step));
+    row.append(heading);
+    const from=endpoint(step.from,i===0?'origin':null,step.mode);
+    const to=endpoint(step.to,i===steps.length-1?'destination':null,step.mode);
+    if(walk && from.textContent===to.textContent && !from.dataset.endpoint && !to.dataset.endpoint)
+      row.append(i===steps.length-1?to:from);
+    else row.append(from,' → ',to);
+    const interval=clock(step.board)+'–'+clock(step.end);
+    if(walk){
+      for(const portal of step.portals){
+        const access=portal.estimatedMeters>0;
+        const text=access
+          ? portal.action+' · '+portal.name+' · 内部步行约 '+portal.estimatedMeters+' 米，已计入。出入口请按现场指引。'
+          : portal.name+' '+portal.action+(crs==='WGS84'?' · 站内距离估算':'');
+        row.append(element('small',text));
+      }
+      if(!step.portals.length && crs==='WGS84' && step.meters &&
+         (steps[i-1]?.mode==='METRO' || steps[i+1]?.mode==='METRO'))
+        row.append(element('small','出入口资料缺失，按站点位置接入路网。'));
+      row.append(element('small',interval+'　·　约 '+((Date.parse(step.end)-Date.parse(step.board))/60000).toFixed(1)+' 分钟'));
+    }else{
+      row.append(element('small',interval+' 乘车　·　候车约 '+(step.waitSeconds/60).toFixed(1)+' 分钟'),
+        element('small',step.waitSource+' · '+step.rideSource));
+    }
+    list.append(row);
+  }
+  card.append(summary,detailBar,list); return card;
+}
+async function plan(refresh=false) {
+  busy(true);
+  liveSubmitted=false;
+  clearTimeout(refreshTimer);
+  active?.abort(); const request = new AbortController(); active=request;
+  if(!refresh){
+    resetResults();
+    select('status').textContent='正在查询路线与班次…';
+  }
+  try {
+    const params = new URLSearchParams(new FormData(form));
+    const cityLive=cityRouting && form.elements.mode.value==='live';
+    for(const k of ['origin','destination']) params.set(k,mapPicker.value(k,cityLive));
+    const response = await fetch('/api/routes?'+params,{signal:request.signal});
+    const data = await response.json();
+    if(request.signal.aborted)return;
+    if (!response.ok) throw Error(data.message || '查询失败，请检查输入或稍后重试。');
+    const previous=refresh?chosen:null, keepSide=refresh&&!side.hidden&&pinned,offset=pane.scrollTop;
+    if(refresh)resetResults();
+    select('stamp').textContent=(data.mode==='live'?'查询时刻 ':'预测出发 ')+new Date(data.asOf).toLocaleString('zh-CN',{timeZone:'Asia/Shanghai',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false});
+    select('status').textContent=data.routes.length?'':data.notes.find(n=>n.includes('可达站点')||n.includes('未找到通路'))||'当前运营时段和步行上限内没有可选路线。';
+    if(data.dayLabel){
+      select('context').hidden=false;
+      select('context').textContent=data.dayLabel+'　'+(data.dayLabel.includes('假期')?'假期缺样时借用周末路况。':'')+'候车按班距、站点记录或默认值估算，未计拥挤排队。';
+    }
+    liveSubmitted=data.mode==='live';
+    scheduleRefresh();
+    if(data.decision && data.mode==='live') {
+      const d=data.decision;
+      const precise = stamp => new Date(stamp).toLocaleTimeString('zh-CN',{timeZone:'Asia/Shanghai',hour12:false});
+      select('decision').textContent=(data.mode==='forecast'?'按预测耗时，':'按当前耗时，')+d.line+'在 '+precise(d.latestBoard)+' 前从'+d.station+'出发，可与'+d.alternate+'方案一样早或更早到达。'+d.source+'上车时刻 '+precise(d.expectedBoard)+'。';
+      select('decision').hidden=false;
+    }
+    if(data.decision && data.mode==='forecast'){
+      const d=data.decision;
+      const delta=(Date.parse(d.expectedBoard)-Date.parse(d.latestBoard))/60000;
+      select('context').textContent+=' '+d.line+'方案与'+d.alternate+'方案'+
+        (Math.abs(delta)<1?'相差不到 1 分钟。':'相比，预计'+(delta>0?'慢':'快')+'约 '+Math.round(Math.abs(delta))+' 分钟。');
+    }
+    renderRoutes(data,previous);
+    if(keepSide&&chosen===previous){showSide(true);pane.scrollTop=offset}
+    select('evidence').hidden=false;
+    if(data.routes.length)select('status').textContent='悬停路线查看，点击固定。标“票”需另购票。';
+    for(const note of data.notes) select('notes').append(element('li',note));
+  } catch(e) {
+    if(request.signal.aborted)return;
+    const message=refresh?'刷新失败，仍显示上次结果。':e instanceof TypeError?'查询失败，请检查网络后重试。':e.message;
+    select('status').textContent=message;
+    select('query-error').hidden=false;
+    select('query-error').textContent=message;
+    if(refresh){liveSubmitted=true;scheduleRefresh();}
+  } finally {
+    if(active===request)busy(false);
+  }
+}
+form.addEventListener('submit',e=>{e.preventDefault();plan();select("map-panel").scrollIntoView({block:"nearest"});});
+form.addEventListener('change',e=>{
+  if(e.target.name==='mode') {optionsChanged();plan();}
+  else if(['departure','preference','maxWalk'].includes(e.target.name)) plan();
+});
+function invalidate(){
+  liveSubmitted=false;
+  clearTimeout(refreshTimer);
+  active?.abort();
+  busy(false);
+  resetResults();
+  select('status').textContent='行程已更改，可重新查询。';
+}
+form.addEventListener('input',e=>{
+  if(['origin','destination','departure'].includes(e.target.name))invalidate();
+});
+select('swap').onclick=()=>{
+  const replan=!!chosen || select('submit').disabled;
+  invalidate();
+  mapPicker.swap();
+  if(replan && form.checkValidity())plan();
+};
+optionsChanged();
+fetch('/api/status').then(r=>r.json()).then(s=>{cityRouting=s.cityRoutingConfigured;optionsChanged();}).catch(()=>{});

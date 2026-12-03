@@ -1,0 +1,169 @@
+package cn.njtransit;
+
+import static cn.njtransit.Model.*;
+import java.time.*;
+import java.util.*;
+
+final class Planner {
+    static final ZoneId ZONE = ZoneId.of("Asia/Shanghai");
+
+    static List<Option> rank(List<Candidate> candidates, Instant now, Map<BusKey,List<Instant>> arrivals,
+                             Map<Leg,Road> roads, int maxWalk, String preference) {
+        return rank(candidates,now,arrivals,roads,maxWalk,preference,null,now);
+    }
+    static List<Option> rank(List<Candidate> candidates,Instant now,Map<BusKey,List<Instant>> arrivals,Map<Leg,Road> roads,
+                             int maxWalk,String preference,Forecast forecast,Instant cutoff) {
+        return rank(candidates,now,arrivals,roads,maxWalk,preference,forecast,cutoff,false);
+    }
+    static List<Option> rank(List<Candidate> candidates,Instant now,Map<BusKey,List<Instant>> arrivals,Map<Leg,Road> roads,
+                             int maxWalk,String preference,Forecast forecast,Instant cutoff,boolean localRoad) {
+        Comparator<Option> byTime = Comparator.comparingInt(Option::seconds).thenComparingInt(Option::transfers);
+        Comparator<Option> sort = switch (preference) {
+            case "walk" -> Comparator.comparingInt(Option::walkMeters).thenComparing(byTime);
+            case "transfers" -> Comparator.comparingInt(Option::transfers).thenComparing(byTime);
+            default -> byTime;
+        };
+        Map<String, Option> options = new LinkedHashMap<>();
+        for (Candidate candidate : candidates) {
+            Option option = evaluate(candidate, now, arrivals, roads,forecast,cutoff,localRoad);
+            if (option == null || option.walkMeters() > maxWalk) continue;
+            String identity = candidate.legs().stream().map(l -> l.mode()+"/"+l.line()+"/"+l.from()+"/"+l.to())
+                    .reduce("", (a,b) -> a+"|"+b);
+            options.merge(identity,option,(a,b) -> sort.compare(a,b)<=0 ? a : b);
+        }
+        // A detour between the same platforms adds no benefit when a direct ride
+        // takes less time with no extra walking. Keep other modes and trade-offs.
+        var direct=options.values().stream().filter(o->o.transfers()==0).toList();
+        // Present the best feeder for each scheduled trip under the chosen preference.
+        var seenTrips=new HashSet<String>();
+        var reference=new HashMap<Boolean,Option>();
+        for(var option:options.values())reference.merge(ticketed(option),option,
+                (a,b)->byTime.compare(a,b)<=0?a:b);
+        var ordered=options.values().stream()
+                .filter(o->!detour(o,reference.get(ticketed(o)))).filter(o->!redundantTransfer(o,direct)).sorted(sort)
+                .filter(o->!ticketed(o) || seenTrips.add(o.steps().stream()
+                        .filter(s->Coaches.paid(s.line())).map(s->s.line()+s.board())
+                        .reduce("",String::concat))).toList();
+        if(ordered.size()<=5) return ordered;
+        Set<Option> selected=new LinkedHashSet<>();
+        Set<List<Mode>> families=new HashSet<>();
+        selected.add(ordered.getFirst());
+        boolean ticket=ticketed(ordered.getFirst());
+        ordered.stream().filter(o->ticketed(o)!=ticket).findFirst().ifPresent(selected::add);
+        for(var option:ordered) {
+            var family=option.steps().stream().map(Step::mode).filter(mode->mode!=Mode.WALK).distinct().sorted().toList();
+            if(families.add(family)) selected.add(option);
+            if(selected.size()==5) break;
+        }
+        for(var option:ordered){ if(selected.size()==5) break;selected.add(option); }
+        return selected.stream().sorted(sort).toList();
+    }
+
+    // Do not reward a large geographic detour for saving a short walk.
+    static boolean detour(Option trip,Option fastest){
+        if(trip.transfers()<=fastest.transfers() || trip.seconds()-fastest.seconds()<=3600)return false;
+        long baseline=fastest.steps().stream().mapToLong(Step::meters).sum();
+        long distance=trip.steps().stream().mapToLong(Step::meters).sum();
+        return baseline>0 && distance>baseline*1.5;
+    }
+
+    private static boolean ticketed(Option option){
+        return option.steps().stream().anyMatch(s->Coaches.paid(s.line()));
+    }
+
+    private static boolean redundantTransfer(Option trip,List<Option> direct) {
+        if(trip.transfers()==0)return false;
+        var rides=trip.steps().stream().filter(s->s.mode()!=Mode.WALK).toList();
+        Step first=rides.getFirst(),last=rides.getLast();
+        if(first.mode()!=last.mode())return false;
+        for(var shortcut:direct) {
+            if(ticketed(shortcut)!=ticketed(trip) || shortcut.seconds()>trip.seconds() || shortcut.walkMeters()>trip.walkMeters())continue;
+            for(var ride:shortcut.steps())
+                if(ride.mode()==first.mode() && ride.from().equals(first.from()) && ride.to().equals(last.to()))
+                    return true;
+        }
+        return false;
+    }
+
+    private static Option evaluate(Candidate c, Instant start, Map<BusKey,List<Instant>> arrivals, Map<Leg,Road> roads,Forecast forecast,Instant cutoff,boolean localRoad) {
+        if (c.legs().isEmpty()) return null;
+        Instant cursor = start;
+        List<Step> steps = new ArrayList<>();
+        int walked = 0, boardings = 0;
+        boolean transit=c.legs().stream().anyMatch(l->l.mode()!=Mode.WALK);
+        for (int index=0;index<c.legs().size();index++) {
+            Leg leg=c.legs().get(index);
+            if(transit && (index==0 || index==c.legs().size()-1) && leg.shortAccess())continue;
+            Instant board = cursor;
+            String wait = "", ride = "路线预计";
+            int duration = leg.seconds();
+            if (leg.mode() == Mode.WALK) {
+                walked += leg.meters();
+            } else if (Coaches.paid(leg.line())) {
+                boardings++;
+                var next=Coaches.routes.get(leg.line()).next(cursor);
+                if(next.seconds()<0)return null;
+                board=cursor.plusSeconds(next.seconds()).truncatedTo(java.time.temporal.ChronoUnit.SECONDS);
+                wait=next.note();
+                ride="道路模型估算车程及走向 · 无实时车况";
+            } else if (forecast!=null) {
+                boardings++;
+                var predicted=forecast.estimate(leg,cursor,cutoff);
+                if(predicted.waitSeconds()<0)return null;
+                wait=predicted.waitSource(); ride=predicted.rideSource();
+                board=cursor.plusSeconds(predicted.waitSeconds()); duration=predicted.rideSeconds();
+                if (!inService(board,leg.first(),leg.last())) return null;
+            } else {
+                boardings++;
+                List<Instant> feed = arrivals.get(new BusKey(leg.from(),leg.line(),leg.direction()));
+                if (feed != null && !feed.isEmpty()) {
+                    Instant ready = cursor;
+                    board = feed.stream().filter(t -> !t.isBefore(ready)).min(Instant::compareTo).orElse(null);
+                    // No further observed vehicle: this candidate cannot promise a catchable departure.
+                    if (board == null) return null;
+                    wait = "到站预报";
+                } else {
+                    var service=BorderBus.estimate(leg.line(),leg.direction(),cursor,leg.waitEstimate(),leg.first());
+                    if(service.seconds()<0)return null;
+                    board=cursor.plusSeconds(service.seconds());
+                    wait=service.note();
+                }
+                if (!inService(board, leg.first(), leg.last())) return null;
+                Road traffic = roads.get(leg);
+                if (traffic != null) { duration = traffic.seconds(); ride = traffic.source(); }
+                else if(localRoad && leg.mode()==Mode.BUS && !leg.line().equals("扬州·仪征99路")){
+                    String city=Region.operator(leg.line()).name();
+                    if(RoadProfile.available(city)){
+                        duration=Forecast.busSeconds(duration,board,city);
+                        ride=city+"历史分时路况估算 · 无实时路速";
+                    }else ride="基础车程 · 缺少分时路速";
+                }
+            }
+            if(leg.mode()==Mode.BUS && (leg.first().isBlank() || leg.last().isBlank())
+                    && !wait.equals("到站预报"))ride+=" · 首末班待核实";
+            if(leg.line().equals("扬州·仪征99路") && duration==leg.seconds())ride="参考 2025 年单次乘车记录 · 分段和反向估算";
+            Instant end = board.plusSeconds(duration);
+            steps.add(new Step(leg.mode(), leg.line(), leg.from(), leg.to(), leg.direction(), leg.meters(),
+                    board, end, Math.toIntExact(Duration.between(cursor, board).toSeconds()), wait, ride, leg.shape(), leg.schematic(),leg.portals()));
+            cursor = end;
+        }
+        return new Option(Math.toIntExact(Duration.between(start,cursor).toSeconds()), walked,
+                Math.max(0,boardings-1),cursor,List.copyOf(steps));
+    }
+
+    private static final java.util.regex.Pattern HHMM=java.util.regex.Pattern.compile("[0-2][0-9]:?[0-5][0-9]");
+    static boolean inService(Instant at, String first, String last) {
+        if (first == null || last == null || !HHMM.matcher(first).matches() ||
+                !HHMM.matcher(last).matches()) return true;
+        int a = minute(first), b = minute(last);
+        LocalTime t = at.atZone(ZONE).toLocalTime();
+        int m = t.getHour()*60 + t.getMinute();
+        if (a == b) return true;
+        if (b >= 1440) return m >= a || m <= b-1440;
+        return a < b ? m >= a && m <= b : m >= a || m <= b;
+    }
+    private static int minute(String value) {
+        int n = Integer.parseInt(value.replace(":",""));
+        return n / 100 * 60 + n % 100;
+    }
+}

@@ -1,0 +1,95 @@
+package cn.njtransit;
+
+import static cn.njtransit.Model.*;
+import static org.junit.jupiter.api.Assertions.*;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import java.time.*;
+import java.util.*;
+import org.junit.jupiter.api.Test;
+
+class PlannerTest {
+    final Instant now=Corridor.REPLAY;
+    final ObjectMapper json=new ObjectMapper();
+    @Test void excessiveDistanceTimeAndTransfersTogetherIndicateDetour(){
+        var ride=new Step(Mode.BUS,"1","a","b","b",10000,now,now.plusSeconds(1800),0,"","",List.of(),false,List.of());
+        var fastest=new Option(1800,400,0,now.plusSeconds(1800),List.of(ride));
+        assertTrue(Planner.detour(new Option(5500,100,1,now.plusSeconds(5500),List.of(ride,ride)),fastest));
+        assertFalse(Planner.detour(new Option(5400,100,1,now.plusSeconds(5400),List.of(ride,ride)),fastest));
+    }
+    Option best(List<Instant> departures) {
+        return Planner.rank(Corridor.routes(),now,Map.of(Corridor.BUS,departures),Map.of(),5000,"fast").getFirst();
+    }
+    @Test void catchableBusWins() {
+        var r=best(List.of(now.plusSeconds(150)));
+        assertEquals("65路",r.steps().get(1).line());
+        assertEquals(45,r.steps().get(1).waitSeconds());
+    }
+    @Test void missedBusTriggersMetro() {
+        var r=best(List.of(now.plusSeconds(60),now.plusSeconds(840)));
+        assertEquals(Mode.METRO,r.steps().get(1).mode());
+    }
+    @Test void onlyMissedDepartureIsExcluded() {
+        var r=Planner.rank(Corridor.routes(),now,Map.of(Corridor.BUS,List.of(now.plusSeconds(60))),Map.of(),5000,"fast");
+        assertTrue(r.stream().flatMap(o->o.steps().stream()).noneMatch(s->s.mode()==Mode.BUS));
+    }
+    @Test void filterAppliesToWholeItinerary() {
+        assertTrue(Planner.rank(Corridor.routes(),now,Map.of(),Map.of(),100,"walk").isEmpty());
+    }
+    @Test void onlyShortEndpointConnectionsAreFree() {
+        var train=new Leg(Mode.METRO,"1号线","A","B","",120,1000,0,"","",List.of());
+        var shortWalk=Amap.walk("B","C",41,49);
+        var route=new Candidate(List.of(Amap.walk("起点","A",42,50),train,shortWalk));
+        var option=Planner.rank(List.of(route),now,Map.of(),Map.of(),50,"walk").getFirst();
+        assertEquals(50,option.walkMeters());
+        assertEquals(162,option.seconds());
+        assertEquals(2,option.steps().size());
+        var walkOnly=Planner.rank(List.of(new Candidate(List.of(shortWalk))),now,Map.of(),Map.of(),50,"walk");
+        assertEquals(49,walkOnly.getFirst().walkMeters());
+    }
+    @Test void mixedTransferUsesTimeAfterWalk() {
+        var a = new Leg(Mode.METRO,"3号线","A","B","",180,1000,0,"","",List.of());
+        var b = new Leg(Mode.BUS,"1路","C","D","E",200,1200,0,"","",List.of());
+        var route = new Candidate(List.of(a,Amap.walk("B","C",80,70),b));
+        var times=Map.of(new BusKey("C","1路","E"),List.of(now.plusSeconds(230),now.plusSeconds(320)));
+        var r=Planner.rank(List.of(route),now,times,Map.of(),100,"fast").getFirst();
+        assertEquals(60,r.steps().getLast().waitSeconds());
+        assertEquals(520,r.seconds()); assertEquals(1,r.transfers());
+    }
+    @Test void operatingHoursCanCrossMidnight() {
+        Instant midnight=LocalDateTime.of(2026,12,2,0,10).atZone(Planner.ZONE).toInstant();
+        assertTrue(Planner.inService(midnight,"0630","0030"));
+        assertFalse(Planner.inService(midnight,"0630","2330"));
+    }
+    @Test void feedsIgnoreOtherDirectionsAndStaleSnapshots() throws Exception {
+        var data=json.readTree("""
+          {"code":0,"data":{"city":"南京","station":"明故宫","updated_at":"2026-12-01 08:30:00","lines":[
+            {"line":"65路","terminal":"双桥门东","buses":[{"arrival_time":"2026-12-01 08:32"}]},
+            {"line":"65路","terminal":"宁工新寓（东站台）","buses":[{"arrival_time":"2026-12-01 08:34"}]}]}}
+          """);
+        assertEquals(List.of(now.plusSeconds(240)),Feeds.parseArrivals(data,Corridor.BUS,now));
+        assertTrue(Feeds.parseArrivals(data,Corridor.BUS,now.plusSeconds(180)).isEmpty());
+    }
+    @Test void roadMustMatchBusDirection() throws Exception {
+        var leg=new Leg(Mode.BUS,"1路","A","B","C",80,940,0,"","",Amap.shape("118.80,32.04;118.81,32.04"));
+        var roads=json.readTree("""
+          [{"speed":"10","polyline":"118.80,32.04;118.81,32.04"}]""");
+        assertTrue(Feeds.applySpeeds(leg,roads).seconds()>300);
+        var opposite=json.readTree("""
+          [{"speed":"10","polyline":"118.81,32.04;118.80,32.04"}]""");
+        assertNull(Feeds.applySpeeds(leg,opposite));
+    }
+    @Test void parseAmapSegmentWithFinalWalk() throws Exception {
+        var data=json.readTree("""
+          {"route":{"origin":"118.800,32.040","destination":"118.831,32.045","transits":[{"segments":[{"walking":{"distance":"120","duration":"100","steps":[{"polyline":"118.800,32.040;118.800,32.041;118.801,32.041"}]},"bus":{"buslines":[{
+          "name":"65路(双桥门东--宁工新寓)","duration":"600","distance":"2400","departure_stop":{"name":"明故宫","location":"118.801,32.041"},
+          "polyline":"118.801,32.041;118.821,32.042;118.830,32.045","arrival_stop":{"name":"总统府","location":"118.830,32.045"}}]}},{"walking":{"distance":"70","duration":"55"},"bus":{"buslines":[]}}]}]}}
+          """);
+        var legs=Amap.parseTransit(data,"A","B").getFirst().legs();
+        assertEquals(3,legs.getFirst().shape().size());
+        assertFalse(legs.getFirst().schematic());
+        assertEquals(legs.getFirst().shape().getLast(),legs.get(1).shape().getFirst());
+        assertEquals(legs.get(1).shape().getLast(),legs.getLast().shape().getFirst());
+        assertTrue(legs.getLast().schematic());
+        assertEquals(3,legs.size());assertEquals("宁工新寓",legs.get(1).direction());assertEquals("B",legs.getLast().to());
+    }
+}

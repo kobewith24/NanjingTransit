@@ -1,0 +1,150 @@
+﻿售票日期或资料日期	出发站	到达站	参考发车	起价（元）	模型估算车程（分）	来源
+2026-12-04	扬州·扬州西站（汽车）	南京汽车客运南站	06:45	50	100	https://m.ctrip.com/html5/bus/schedule/yangzhou2-nanjing
+2026-12-04	扬州·扬州西站（汽车）	南京汽车客运南站	08:20	50	100	https://m.ctrip.com/html5/bus/schedule/yangzhou2-nanjing
+2026-12-04	扬州·扬州西站（汽车）	南京汽车客运南站	10:20	50	100	https://m.ctrip.com/html5/bus/schedule/yangzhou2-nanjing
+2026-12-04	扬州·扬州西站（汽车）	南京汽车客运南站	12:00	50	100	https://m.ctrip.com/html5/bus/schedule/yangzhou2-nanjing
+2026-12-04	扬州·扬州西站（汽车）	南京汽车客运南站	12:50	50	100	https://m.ctrip.com/html5/bus/schedule/yangzhou2-nanjing
+2026-12-04	扬州·扬州西站（汽车）	南京汽车客运南站	14:20	50	100	https://m.ctrip.com/html5/bus/schedule/yangzhou2-nanjing
+2026-12-04	扬州·扬州西站（汽车）	南京汽车客运南站	16:20	50	100	https://m.ctrip.com/html5/bus/schedule/yangzhou2-nanjing
+2026-12-04	扬州·扬州西站（汽车）	南京汽车客运南站	17:10	50	100	https://m.ctrip.com/html5/bus/schedule/yangzhou2-nanjing
+2026-12-04	扬州·扬州西站（汽车）	南京汽车客运站（小红山）	07:20	50	95	https://m.ctrip.com/html5/bus/schedule/yangzhou2-nanjing
+2026-12-04	扬州·扬州西站（汽车）	南京汽车客运站（小红山）	12:20	50	95	https://m.ctrip.com/html5/bus/schedule/yangzhou2-nanjing
+2026-12-04	扬州·扬州西站（汽车）	南京汽车客运站（小红山）	13:30	50	95	https://m.ctrip.com/html5/bus/schedule/yangzhou2-nanjing
+2026-12-04	扬州·扬州西站（汽车）	南京汽车客运站（小红山）	17:30	50	95	https://m.ctrip.com/html5/bus/schedule/yangzhou2-nanjing
+2026-12-04	扬州·扬州西站（汽车）	葛塘汽车客运站	07:20	36	70	https://m.ctrip.com/html5/bus/schedule/yangzhou2-nanjing
+2026-12-04	扬州·扬州西站（汽车）	葛塘汽车客运站	08:40	36	70	https://m.ctrip.com/html5/bus/schedule/yangzhou2-nanjing
+2026-12-04	扬州·扬州西站（汽车）	葛塘汽车客运站	13:30	36	70	https://m.ctrip.com/html5/bus/schedule/yangzhou2-nanjing
+2026-12-04	高淳客运站	扬州·扬州西站（汽车）	06:00	65	140	https://m.ctrip.com/html5/bus/schedule/nanjing2-yangzhou
+2026-12-04	溧水汽车客运站	扬州·扬州西站（汽车）	06:00	60	110	https://m.ctrip.com/html5/bus/schedule/nanjing2-yangzhou
+2026-12-04	溧水汽车客运站	扬州·扬州西站（汽车）	07:30	60	110	https://m.ctrip.com/html5/bus/schedule/nanjing2-yangzhou
+2026-12-04	溧水汽车客运站	扬州·扬州西站（汽车）	13:00	60	110	https://m.ctrip.com/html5/bus/schedule/nanjing2-yangzhou
+2026-12-04	南京汽车客运南站	扬州·扬州西站（汽车）	07:40	50	100	https://m.ctrip.com/html5/bus/schedule/nanjing2-yangzhou
+2026-12-04	南京汽车客运南站	扬州·扬州西站（汽车）	09:00	50	100	https://m.ctrip.com/html5/bus/schedule/nanjing2-yangzhou
+2026-12-04	南京汽车客运南站	扬州·扬州西站（汽车）	09:40	50	100	https://m.ctrip.com/html5/bus/schedule/nanjing2-yangzhou
+2026-12-04	南京汽车客运南站	扬州·扬州西站（汽车）	11:20	50	100	https://m.ctrip.com/html5/bus/schedule/nanjing2-yangzhou
+2026-12-04	南京汽车客运南站	扬州·扬州西站（汽车）	13:20	50	100	https://m.ctrip.com/html5/bus/schedule/nanjing2-yangzhou
+2026-12-04	南京汽车客运南站	扬州·扬州西站（汽车）	14:20	50	100	https://m.ctrip.com/html5/bus/schedule/nanjing2-yangzhou
+2026-12-04	南京汽车客运南站	扬州·扬州西站（汽车）	15:40	50	100	https://m.ctrip.com/html5/bus/schedule/nanjing2-yangzhou
+2026-12-04	南京汽车客运南站	扬州·扬州西站（汽车）	17:10	50	100	https://m.ctrip.com/html5/bus/schedule/nanjing2-yangzhou
+2026-12-04	南京汽车客运站（小红山）	扬州·扬州西站（汽车）	09:20	50	95	https://m.ctrip.com/html5/bus/schedule/nanjing2-yangzhou
+2026-12-04	南京汽车客运站（小红山）	扬州·扬州西站（汽车）	10:20	50	95	https://m.ctrip.com/html5/bus/schedule/nanjing2-yangzhou
+2026-12-04	南京汽车客运站（小红山）	扬州·扬州西站（汽车）	15:00	50	95	https://m.ctrip.com/html5/bus/schedule/nanjing2-yangzhou
+2026-12-04	南京汽车客运站（小红山）	扬州·扬州西站（汽车）	16:00	50	95	https://m.ctrip.com/html5/bus/schedule/nanjing2-yangzhou
+2026-12-04	葛塘汽车客运站	扬州·扬州西站（汽车）	10:00	48	75	https://m.ctrip.com/html5/bus/schedule/nanjing2-yangzhou
+2026-12-04	葛塘汽车客运站	扬州·扬州西站（汽车）	11:00	48	75	https://m.ctrip.com/html5/bus/schedule/nanjing2-yangzhou
+2026-12-04	葛塘汽车客运站	扬州·扬州西站（汽车）	15:40	48	75	https://m.ctrip.com/html5/bus/schedule/nanjing2-yangzhou
+2026-12-04	葛塘汽车客运站	扬州·扬州西站（汽车）	16:40	48	75	https://m.ctrip.com/html5/bus/schedule/nanjing2-yangzhou
+2026-12-04	常州·常州汽车总站	禄口机场城际班车点	05:30	75	140	https://m.ctrip.com/html5/bus/schedule/changzhou2-nanjing
+2026-12-04	常州·常州汽车总站	禄口机场城际班车点	08:00	75	140	https://m.ctrip.com/html5/bus/schedule/changzhou2-nanjing
+2026-12-04	常州·常州汽车总站	禄口机场城际班车点	10:00	75	140	https://m.ctrip.com/html5/bus/schedule/changzhou2-nanjing
+2026-12-04	常州·常州汽车总站	禄口机场城际班车点	13:00	75	140	https://m.ctrip.com/html5/bus/schedule/changzhou2-nanjing
+2026-12-04	常州·常州汽车总站	禄口机场城际班车点	14:40	75	140	https://m.ctrip.com/html5/bus/schedule/changzhou2-nanjing
+2026-12-04	常州·常州汽车总站	禄口机场城际班车点	16:30	75	140	https://m.ctrip.com/html5/bus/schedule/changzhou2-nanjing
+2026-12-04	常州·花园汽车站	禄口机场城际班车点	05:55	75	115	https://m.ctrip.com/html5/bus/schedule/changzhou2-nanjing
+2026-12-04	常州·花园汽车站	禄口机场城际班车点	08:32	75	115	https://m.ctrip.com/html5/bus/schedule/changzhou2-nanjing
+2026-12-04	常州·花园汽车站	禄口机场城际班车点	10:25	75	115	https://m.ctrip.com/html5/bus/schedule/changzhou2-nanjing
+2026-12-04	常州·花园汽车站	禄口机场城际班车点	13:25	75	115	https://m.ctrip.com/html5/bus/schedule/changzhou2-nanjing
+2026-12-04	常州·花园汽车站	禄口机场城际班车点	15:05	75	115	https://m.ctrip.com/html5/bus/schedule/changzhou2-nanjing
+2026-12-04	常州·花园汽车站	禄口机场城际班车点	17:02	75	115	https://m.ctrip.com/html5/bus/schedule/changzhou2-nanjing
+2026-12-04	宣城·郎溪长途汽车站	南京汽车客运南站	06:30	42	125	https://m.ctrip.com/html5/bus/schedule/langxi2-nanjing
+2026-12-04	宣城·郎溪长途汽车站	南京汽车客运南站	07:40	42	125	https://m.ctrip.com/html5/bus/schedule/langxi2-nanjing
+2026-12-04	宣城·郎溪长途汽车站	南京汽车客运南站	09:00	42	125	https://m.ctrip.com/html5/bus/schedule/langxi2-nanjing
+2026-12-04	宣城·郎溪长途汽车站	南京汽车客运南站	09:40	42	125	https://m.ctrip.com/html5/bus/schedule/langxi2-nanjing
+2026-12-04	宣城·郎溪长途汽车站	南京汽车客运南站	11:00	42	125	https://m.ctrip.com/html5/bus/schedule/langxi2-nanjing
+2026-12-04	宣城·郎溪长途汽车站	南京汽车客运南站	11:40	42	125	https://m.ctrip.com/html5/bus/schedule/langxi2-nanjing
+2026-12-04	宣城·郎溪长途汽车站	南京汽车客运南站	12:40	42	125	https://m.ctrip.com/html5/bus/schedule/langxi2-nanjing
+2026-12-04	宣城·郎溪长途汽车站	南京汽车客运南站	13:40	42	125	https://m.ctrip.com/html5/bus/schedule/langxi2-nanjing
+2026-12-04	宣城·郎溪长途汽车站	南京汽车客运南站	15:00	42	125	https://m.ctrip.com/html5/bus/schedule/langxi2-nanjing
+2026-12-04	宣城·郎溪长途汽车站	南京汽车客运南站	16:00	42	125	https://m.ctrip.com/html5/bus/schedule/langxi2-nanjing
+2026-12-04	宣城·郎溪长途汽车站	南京汽车客运南站	17:00	42	125	https://m.ctrip.com/html5/bus/schedule/langxi2-nanjing
+2026-12-04	宣城·郎溪长途汽车站	南京汽车客运南站	17:40	42	125	https://m.ctrip.com/html5/bus/schedule/langxi2-nanjing
+2026-12-04	马鞍山·含山汽车站	南京汽车客运南站	09:00	35	105	https://m.ctrip.com/html5/bus/schedule/hanshan2-nanjing
+2026-12-04	马鞍山·含山汽车站	南京汽车客运南站	09:10	35	105	https://m.ctrip.com/html5/bus/schedule/hanshan2-nanjing
+2026-12-04	马鞍山·含山汽车站	南京汽车客运南站	11:20	35	105	https://m.ctrip.com/html5/bus/schedule/hanshan2-nanjing
+2026-12-04	马鞍山·含山汽车站	南京汽车客运南站	13:50	35	105	https://m.ctrip.com/html5/bus/schedule/hanshan2-nanjing
+2026-12-04	马鞍山·含山汽车站	南京汽车客运南站	17:40	35	105	https://m.ctrip.com/html5/bus/schedule/hanshan2-nanjing
+2026-12-04	常州·奔牛机场客运点	镇江·丹徒行政服务中心	10:00	25	55	https://m.ctrip.com/html5/bus/schedule/changzhou2-zhenjiang
+2026-12-04	常州·奔牛机场客运点	镇江·丹徒行政服务中心	12:00	25	55	https://m.ctrip.com/html5/bus/schedule/changzhou2-zhenjiang
+2026-12-04	常州·奔牛机场客运点	镇江·丹徒行政服务中心	14:00	25	55	https://m.ctrip.com/html5/bus/schedule/changzhou2-zhenjiang
+2026-12-04	常州·奔牛机场客运点	镇江·丹徒行政服务中心	16:00	25	55	https://m.ctrip.com/html5/bus/schedule/changzhou2-zhenjiang
+2026-12-04	常州·奔牛机场客运点	镇江·丹徒行政服务中心	18:00	25	55	https://m.ctrip.com/html5/bus/schedule/changzhou2-zhenjiang
+2026-12-04	常州·奔牛机场客运点	镇江·丹徒行政服务中心	20:00	25	55	https://m.ctrip.com/html5/bus/schedule/changzhou2-zhenjiang
+2026-12-04	宣城·宣城客运总站	常州·常州汽车总站	08:00	65	190	https://m.ctrip.com/html5/bus/schedule/xuancheng2-changzhou
+2026-12-04	宣城·宣城客运总站	常州·常州汽车总站	13:00	65	190	https://m.ctrip.com/html5/bus/schedule/xuancheng2-changzhou
+2026-12-04	镇江·长途汽车客运站	扬州·扬州西站（汽车）	08:50	30	50	https://m.ctrip.com/html5/bus/schedule/zhenjiang2-yangzhou
+2026-12-04	镇江·长途汽车客运站	扬州·扬州西站（汽车）	10:00	30	50	https://m.ctrip.com/html5/bus/schedule/zhenjiang2-yangzhou
+2026-12-04	镇江·长途汽车客运站	扬州·扬州西站（汽车）	13:00	30	50	https://m.ctrip.com/html5/bus/schedule/zhenjiang2-yangzhou
+2026-12-04	镇江·长途汽车客运站	扬州·扬州西站（汽车）	15:00	30	50	https://m.ctrip.com/html5/bus/schedule/zhenjiang2-yangzhou
+2026-12-04	镇江·长途汽车客运站	扬州·扬州西站（汽车）	16:20	30	50	https://m.ctrip.com/html5/bus/schedule/zhenjiang2-yangzhou
+2026-12-04	镇江·长途汽车客运站	扬州·扬州西站（汽车）	17:45	30	50	https://m.ctrip.com/html5/bus/schedule/zhenjiang2-yangzhou
+2026-12-04	扬州·高邮汽车客运站	南京汽车客运站（小红山）	06:00	61	150	https://m.ctrip.com/html5/bus/schedule/gaoyou2-nanjing
+2026-12-04	扬州·高邮汽车客运站	南京汽车客运站（小红山）	07:30	61	150	https://m.ctrip.com/html5/bus/schedule/gaoyou2-nanjing
+2026-12-04	扬州·高邮汽车客运站	南京汽车客运站（小红山）	13:00	61	150	https://m.ctrip.com/html5/bus/schedule/gaoyou2-nanjing
+2026-12-04	扬州·高邮汽车客运站	南京汽车客运南站	06:00	61	155	https://m.ctrip.com/html5/bus/schedule/gaoyou2-nanjing
+2026-12-04	扬州·高邮汽车客运站	南京汽车客运南站	07:30	61	155	https://m.ctrip.com/html5/bus/schedule/gaoyou2-nanjing
+2026-12-04	扬州·高邮汽车客运站	南京汽车客运南站	13:00	61	155	https://m.ctrip.com/html5/bus/schedule/gaoyou2-nanjing
+2026-12-04	扬州·高邮汽车客运站	葛塘汽车客运站	07:10	51	125	https://m.ctrip.com/html5/bus/schedule/gaoyou2-nanjing
+2026-12-04	扬州·高邮汽车客运站	葛塘汽车客运站	13:00	51	125	https://m.ctrip.com/html5/bus/schedule/gaoyou2-nanjing
+2026-12-04	扬州·仪征汽车客运站	南京汽车客运南站	07:20	35	85	https://m.ctrip.com/html5/bus/schedule/yizheng2-nanjing
+2026-12-04	扬州·仪征汽车客运站	南京汽车客运南站	08:20	35	85	https://m.ctrip.com/html5/bus/schedule/yizheng2-nanjing
+2026-12-04	扬州·仪征汽车客运站	南京汽车客运南站	09:00	35	85	https://m.ctrip.com/html5/bus/schedule/yizheng2-nanjing
+2026-12-04	扬州·仪征汽车客运站	南京汽车客运南站	09:40	35	85	https://m.ctrip.com/html5/bus/schedule/yizheng2-nanjing
+2026-12-04	扬州·仪征汽车客运站	南京汽车客运南站	11:00	35	85	https://m.ctrip.com/html5/bus/schedule/yizheng2-nanjing
+2026-12-04	扬州·仪征汽车客运站	南京汽车客运南站	12:40	35	85	https://m.ctrip.com/html5/bus/schedule/yizheng2-nanjing
+2026-12-04	扬州·仪征汽车客运站	南京汽车客运南站	13:20	35	85	https://m.ctrip.com/html5/bus/schedule/yizheng2-nanjing
+2026-12-04	扬州·仪征汽车客运站	南京汽车客运南站	14:55	35	85	https://m.ctrip.com/html5/bus/schedule/yizheng2-nanjing
+2026-12-04	扬州·仪征汽车客运站	南京汽车客运南站	15:00	35	85	https://m.ctrip.com/html5/bus/schedule/yizheng2-nanjing
+2026-12-04	扬州·仪征汽车客运站	南京汽车客运南站	17:00	35	85	https://m.ctrip.com/html5/bus/schedule/yizheng2-nanjing
+2026-12-04	扬州·仪征汽车客运站	南京汽车客运南站	17:50	35	85	https://m.ctrip.com/html5/bus/schedule/yizheng2-nanjing
+2026-12-04	扬州·仪征汽车客运站	南京汽车客运站（小红山）	08:00	35	80	https://m.ctrip.com/html5/bus/schedule/yizheng2-nanjing
+2026-12-04	扬州·仪征汽车客运站	南京汽车客运站（小红山）	13:00	35	80	https://m.ctrip.com/html5/bus/schedule/yizheng2-nanjing
+2026-12-04	扬州·仪征汽车客运站	南京汽车客运站（小红山）	14:10	35	80	https://m.ctrip.com/html5/bus/schedule/yizheng2-nanjing
+2026-12-04	扬州·仪征汽车客运站	南京汽车客运站（小红山）	18:10	35	80	https://m.ctrip.com/html5/bus/schedule/yizheng2-nanjing
+2026-12-04	扬州·仪征汽车客运站	葛塘汽车客运站	08:00	33	55	https://m.ctrip.com/html5/bus/schedule/yizheng2-nanjing
+2026-12-04	扬州·仪征汽车客运站	葛塘汽车客运站	14:10	33	55	https://m.ctrip.com/html5/bus/schedule/yizheng2-nanjing
+2026-08-25	禄口机场城际班车点	常州·常州汽车总站	10:15		130	https://www.modiauto.com.cn/cx/bus_140090.html
+2026-08-25	禄口机场城际班车点	常州·常州汽车总站	11:15		130	https://www.modiauto.com.cn/cx/bus_140090.html
+2026-08-25	禄口机场城际班车点	常州·常州汽车总站	12:15		130	https://www.modiauto.com.cn/cx/bus_140090.html
+2026-08-25	禄口机场城际班车点	常州·常州汽车总站	13:30		130	https://www.modiauto.com.cn/cx/bus_140090.html
+2026-08-25	禄口机场城际班车点	常州·常州汽车总站	14:30		130	https://www.modiauto.com.cn/cx/bus_140090.html
+2026-08-25	禄口机场城际班车点	常州·常州汽车总站	16:30		130	https://www.modiauto.com.cn/cx/bus_140090.html
+2026-08-25	禄口机场城际班车点	常州·常州汽车总站	17:30		130	https://www.modiauto.com.cn/cx/bus_140090.html
+2026-08-25	禄口机场城际班车点	常州·常州汽车总站	18:30		130	https://www.modiauto.com.cn/cx/bus_140090.html
+2026-08-25	禄口机场城际班车点	常州·常州汽车总站	19:45		130	https://www.modiauto.com.cn/cx/bus_140090.html
+2026-08-25	禄口机场城际班车点	常州·常州汽车总站	22:30		130	https://www.modiauto.com.cn/cx/bus_140090.html
+2026-08-25	禄口机场城际班车点	常州·金坛客运东站（机场班车）	10:30		85	https://www.modiauto.com.cn/cx/bus_123511.html
+2026-08-25	禄口机场城际班车点	常州·金坛客运东站（机场班车）	12:00		85	https://www.modiauto.com.cn/cx/bus_123511.html
+2026-08-25	禄口机场城际班车点	常州·金坛客运东站（机场班车）	13:45		85	https://www.modiauto.com.cn/cx/bus_123511.html
+2026-08-25	禄口机场城际班车点	常州·金坛客运东站（机场班车）	15:30		85	https://www.modiauto.com.cn/cx/bus_123511.html
+2026-08-25	禄口机场城际班车点	常州·金坛客运东站（机场班车）	17:00		85	https://www.modiauto.com.cn/cx/bus_123511.html
+2026-08-25	禄口机场城际班车点	常州·金坛客运东站（机场班车）	18:30		85	https://www.modiauto.com.cn/cx/bus_123511.html
+2026-08-25	禄口机场城际班车点	常州·金坛客运东站（机场班车）	20:00		85	https://www.modiauto.com.cn/cx/bus_123511.html
+2026-08-25	常州·金坛客运东站（机场班车）	禄口机场城际班车点	05:50		80	https://www.modiauto.com.cn/cx/bus_136639.html
+2026-08-25	常州·金坛客运东站（机场班车）	禄口机场城际班车点	08:30		80	https://www.modiauto.com.cn/cx/bus_136639.html
+2026-08-25	常州·金坛客运东站（机场班车）	禄口机场城际班车点	10:30		80	https://www.modiauto.com.cn/cx/bus_136639.html
+2026-08-25	常州·金坛客运东站（机场班车）	禄口机场城际班车点	12:30		80	https://www.modiauto.com.cn/cx/bus_136639.html
+2026-08-25	常州·金坛客运东站（机场班车）	禄口机场城际班车点	14:00		80	https://www.modiauto.com.cn/cx/bus_136639.html
+2026-08-25	常州·金坛客运东站（机场班车）	禄口机场城际班车点	16:00		80	https://www.modiauto.com.cn/cx/bus_136639.html
+2026-08-25	常州·金坛客运东站（机场班车）	禄口机场城际班车点	18:00		80	https://www.modiauto.com.cn/cx/bus_136639.html
+2026-08-25	滁州·天长城市候机楼	禄口机场城际班车点	05:00		145	https://www.modiauto.com.cn/cx/bus_86841.html
+2026-08-25	滁州·天长城市候机楼	禄口机场城际班车点	06:00		145	https://www.modiauto.com.cn/cx/bus_86841.html
+2026-08-25	滁州·天长城市候机楼	禄口机场城际班车点	07:00		145	https://www.modiauto.com.cn/cx/bus_86841.html
+2026-08-25	滁州·天长城市候机楼	禄口机场城际班车点	08:00		145	https://www.modiauto.com.cn/cx/bus_86841.html
+2026-08-25	滁州·天长城市候机楼	禄口机场城际班车点	09:00		145	https://www.modiauto.com.cn/cx/bus_86841.html
+2026-08-25	滁州·天长城市候机楼	禄口机场城际班车点	10:00		145	https://www.modiauto.com.cn/cx/bus_86841.html
+2026-08-25	滁州·天长城市候机楼	禄口机场城际班车点	11:00		145	https://www.modiauto.com.cn/cx/bus_86841.html
+2026-08-25	滁州·天长城市候机楼	禄口机场城际班车点	12:00		145	https://www.modiauto.com.cn/cx/bus_86841.html
+2026-08-25	滁州·天长城市候机楼	禄口机场城际班车点	13:00		145	https://www.modiauto.com.cn/cx/bus_86841.html
+2026-08-25	滁州·天长城市候机楼	禄口机场城际班车点	14:00		145	https://www.modiauto.com.cn/cx/bus_86841.html
+2026-08-25	滁州·天长城市候机楼	禄口机场城际班车点	15:00		145	https://www.modiauto.com.cn/cx/bus_86841.html
+2026-08-25	滁州·天长城市候机楼	禄口机场城际班车点	16:00		145	https://www.modiauto.com.cn/cx/bus_86841.html
+2026-08-25	滁州·天长城市候机楼	禄口机场城际班车点	17:00		145	https://www.modiauto.com.cn/cx/bus_86841.html
+2026-08-25	滁州·天长城市候机楼	禄口机场城际班车点	18:00		145	https://www.modiauto.com.cn/cx/bus_86841.html
+2026-08-25	禄口机场城际班车点	常州·溧阳汽车总站	10:30		75	https://www.modiauto.com.cn/cx/bus_114998.html
+2026-08-25	禄口机场城际班车点	常州·溧阳汽车总站	12:00		75	https://www.modiauto.com.cn/cx/bus_114998.html
+2026-08-25	禄口机场城际班车点	常州·溧阳汽车总站	13:45		75	https://www.modiauto.com.cn/cx/bus_114998.html
+2026-08-25	禄口机场城际班车点	常州·溧阳汽车总站	15:30		75	https://www.modiauto.com.cn/cx/bus_114998.html
+2026-08-25	禄口机场城际班车点	常州·溧阳汽车总站	17:15		75	https://www.modiauto.com.cn/cx/bus_114998.html
+2026-08-25	禄口机场城际班车点	常州·溧阳汽车总站	19:00		75	https://www.modiauto.com.cn/cx/bus_114998.html
+2026-08-25	禄口机场城际班车点	常州·溧阳汽车总站	20:45		75	https://www.modiauto.com.cn/cx/bus_114998.html
+2026-08-25	禄口机场城际班车点	常州·溧阳汽车总站	22:30		75	https://www.modiauto.com.cn/cx/bus_114998.html

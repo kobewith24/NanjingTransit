@@ -1,0 +1,380 @@
+package cn.njtransit;
+
+import static cn.njtransit.Model.*;
+import com.fasterxml.jackson.databind.*;
+import java.io.*;
+import java.util.*;
+import java.util.zip.GZIPInputStream;
+import org.springframework.stereotype.Component;
+
+/** Round-based mixed timetable and frequency candidate search on archived, directed stop sequences. */
+@Component
+class LocalNetwork {
+    private record Stop(String name,Point point) {}
+    private record Link(int node,int metres) {}
+    private record Line(String name,String terminal,Mode mode,String first,String last,int[] ids,int[] distances,int[] times,Trace trace) {}
+    private record Trace(List<Point> points,int[] offset,int[] gaps) {}
+    private record Label(Label before,Leg leg,int seconds,int walked) {}
+    private final List<Stop> stops=new ArrayList<>();
+    private final List<Line> lines=new ArrayList<>();
+    private final List<List<Link>> changes=new ArrayList<>();
+    private final Map<String,Point> places=new HashMap<>();
+    private final Map<Long,List<Integer>> grid=new HashMap<>();
+
+    private final FootGraph foot;
+    private final Map<Point,Integer> metro=new HashMap<>();
+    private final Map<Integer,List<WalkLink>> transfers=new java.util.concurrent.ConcurrentHashMap<>();
+
+    LocalNetwork(ObjectMapper mapper) throws IOException {
+        try (var in=new GZIPInputStream(Objects.requireNonNull(getClass().getResourceAsStream("/network/nanjing.json.gz")))) {
+            var graph=mapper.readTree(in);
+            for(var row:graph.path("stops")) {
+                var point=new Point(row.get(1).asDouble(),row.get(2).asDouble());
+                var name=row.get(0).asText();
+                grid.computeIfAbsent(cell(x(point),y(point)),c->new ArrayList<>()).add(stops.size());
+                stops.add(new Stop(name,point));
+                places.put(name,point);
+            }
+            Map<Long,List<Point>> tracks=new HashMap<>();
+            for(var row:graph.path("busTracks")) {
+                var points=new ArrayList<Point>();
+                for(var pair:row.get(2)) points.add(new Point(pair.get(0).asDouble(),pair.get(1).asDouble()));
+                tracks.put(cell(row.get(0).asInt(),row.get(1).asInt()),points);
+            }
+            for(var row:graph.path("lines")) {
+                int[] ids=mapper.treeToValue(row.get(5),int[].class);
+                if(row.get(2).asText().equals("METRO"))for(int id:ids)metro.put(stops.get(id).point,id);
+                var time=HubTime.find(row.get(0).asText(),row.get(1).asText());
+                boolean override=time!=null && !time.first().isEmpty();
+                lines.add(new Line(row.get(0).asText(),row.get(1).asText(),
+                        Mode.valueOf(row.get(2).asText()),override?time.first():row.get(3).asText(),override?time.last():row.get(4).asText(),ids,
+                        mapper.treeToValue(row.get(6),int[].class),mapper.treeToValue(row.get(7),int[].class),
+                        trace(ids,tracks)));
+            }
+        }
+        var terminals=new HashMap<String,Integer>();
+        for(var trip:Coaches.routes.values()){
+            var points=trip.path().stream().map(p->new Point(p[0],p[1])).toList();
+            int a=terminals.computeIfAbsent(trip.start(),n->terminal(n,points.getFirst()));
+            int b=terminals.computeIfAbsent(trip.end(),n->terminal(n,points.getLast()));
+            var path=new Trace(points,new int[]{0,points.size()-1},new int[2]);
+            lines.add(new Line(trip.line(),trip.end(),Mode.BUS,trip.times().getFirst().replace(":",""),
+                    trip.times().getLast().replace(":",""),new int[]{a,b},new int[]{trip.meters()},
+                    new int[]{trip.minutes()*60},path));
+        }
+        places.put("扬州市图书馆",new Point(119.36677,32.39417));
+        foot=new FootGraph();
+        // Two stops share the name across districts. Use the residential POI for the
+        // short name, while retaining direct stop selection for both locations.
+        places.put("扬州·宝能睿城（63路）",new Point(119.362207,32.455943));
+        places.put("扬州·宝能睿城",new Point(119.20328,32.28347));
+        places.put("南京城墙景区售票处（玄武门）",new Point(118.78219,32.07291));
+        places.put("南京城墙景区售票处（台城）",new Point(118.79145,32.06445));
+        places.put("总统府",new Point(118.7907,32.0452));
+        // Cross-operator platforms often sit on opposite sides of a transport hub.
+        for(var stop:stops){
+            var links=nearby(stop.point,490);
+            links.removeIf(link->link.metres>167 && !(link.metres<355 && (metro.containsKey(stop.point) || metro.containsKey(stops.get(link.node).point))) && Region.operator(stop.name)==Region.operator(stops.get(link.node).name));
+            changes.add(links);
+        }
+        for(int id:terminals.values()){
+            for(var link:nearby(stops.get(id).point,750)){
+                if(link.node==id || changes.get(id).contains(link))continue;
+                changes.get(id).add(link);
+                changes.get(link.node).add(new Link(id,link.metres));
+            }
+        }
+    }
+    private final Set<Integer> coachStops=new HashSet<>();
+    private int terminal(String name,Point p){
+        int id=stops.size();
+        grid.computeIfAbsent(cell(x(p),y(p)),k->new ArrayList<>()).add(id);
+        stops.add(new Stop(name,p));
+        coachStops.add(id);
+        places.put(name,p);
+        return id;
+    }
+    // Keep stop indices even at loops and opposite platforms with identical names.
+    private Trace trace(int[] ids, Map<Long,List<Point>> tracks) {
+        List<Point> points=new ArrayList<>();
+        int[] offset=new int[ids.length], gaps=new int[ids.length];
+        for(int i=0;i<ids.length;i++) {
+            if(i>0) {
+                var path=tracks.get(cell(ids[i-1],ids[i]));
+                gaps[i]=gaps[i-1];
+                if(path==null) gaps[i]++;
+                else points.addAll(path);
+            }
+            offset[i]=points.size();
+            points.add(stops.get(ids[i]).point);
+        }
+        return new Trace(points,offset,gaps);
+    }
+
+    record MapStop(String name,double lat,double lng) {}
+    List<MapStop> around(double lon,double lat,int radius) {
+        if(!Double.isFinite(lon) || !Double.isFinite(lat) || Region.find(new Point(lon,lat),false)==null || radius<1 || radius>2500)
+            throw new IllegalArgumentException("地图范围无效");
+        return nearby(new Point(lon,lat),radius).stream().limit(300).map(n->stops.get(n.node))
+                .map(s->new MapStop(s.name,s.point.lat(),s.point.lng())).distinct().toList();
+    }
+    private static int x(Point p){return (int)Math.floor(p.lng()*94000/250);}
+    private static int y(Point p){return (int)Math.floor(p.lat()*111000/250);}
+    private static long cell(int x,int y){return ((long)x<<32)|(y&0xffffffffL);}
+    private List<Link> nearby(Point point,int radius) {
+        var list=new ArrayList<Link>();
+        int cells=(int)Math.ceil(radius/250.0);
+        for (int dx=-cells;dx<=cells;dx++) for (int dy=-cells;dy<=cells;dy++) {
+            for(int i:grid.getOrDefault(cell(x(point)+dx,y(point)+dy),List.of())) {
+                int meters=(int)Math.ceil(FootGraph.distance(point,stops.get(i).point));
+                if(meters<=radius) list.add(new Link(i,meters));
+            }
+        }
+        list.sort(Comparator.comparingInt(Link::metres));
+        return list;
+    }
+    List<String> suggest(String input){
+        if(input.isBlank() || input.length()>80)return List.of();
+        String q=input.replaceAll("[市·\\s]","");
+        return places.keySet().stream().filter(k->k.replace("·","").contains(q))
+                .sorted(Comparator.comparingInt(String::length).thenComparing(String::compareTo))
+                .limit(15).toList();
+    }
+    private Stop resolve(String name) {
+        if(name.endsWith("附近") && !places.containsKey(name))name=name.substring(0,name.length()-2);
+        if(name.equals("南京城墙景区售票处"))name+="（玄武门）";
+        if(name.startsWith("南京·"))name=name.substring(3);
+        if(!name.startsWith("wgs:") && !places.containsKey(name)){
+            String q=name.replace(" ","").replace("·","");
+            var matches=places.keySet().stream().filter(k->k.replace("·","").equals(q)
+                || k.endsWith("·"+q) || (k+"站").replace("·","").equals(q)).toList();
+            if(matches.size()==1)name=matches.getFirst();
+            else if(matches.size()>1)throw new IllegalArgumentException("有同名站点，请选择带城市名的建议或在地图选点");
+        }
+        if (places.containsKey(name)) return new Stop(name,places.get(name));
+        if (name.startsWith("wgs:")) {
+            var p=Point.parse(name.substring(4));
+            Region.require(p,false);
+            return new Stop("地图选点",p);
+        }
+        throw new IllegalArgumentException("本地线网找不到「"+name+"」，请在地图上点选其位置。");
+    }
+    private Leg walk(Stop from,int stationA,Stop to,int stationB,int limit,int buffer) {
+        double gap=FootGraph.distance(from.point,to.point);
+        if ((from.name.equals("禄口机场城际班车点") && to.name.equals("禄口机场"))
+                || (to.name.equals("禄口机场城际班车点") && from.name.equals("禄口机场"))) {
+            if(limit<500)return null;
+            return new Leg(Mode.WALK,"步行",from.name,to.name,"",600,500,0,"","",
+                    List.of(from.point,to.point),false,List.of(new Portal(to.point,"机场城际班车区","枢纽内换乘",500)));
+        }
+        if(gap==0)
+            return new Leg(Mode.WALK,"步行",from.name,to.name,"",buffer,0,0,"","",
+                    List.of(from.point,to.point),true);
+        if(gap>limit+0.5)return null;
+        if ((from.name.equals("南京汽车客运南站") && to.name.equals("南京南站") && metro.containsKey(to.point))
+                || (to.name.equals("南京汽车客运南站") && from.name.equals("南京南站") && metro.containsKey(from.point))) {
+            // The north concourse is not connected in the outdoor foot graph.
+            if(limit<400)return null;
+            return new Leg(Mode.WALK,"步行",from.name,to.name,"",480,400,0,"","",
+                    List.of(from.point,to.point),false,
+                    List.of(new Portal(to.point,"南京南站北广场","枢纽内换乘",400)));
+        }
+        var path=foot.route(from.point,stationA,to.point,stationB,limit);
+        if(path==null)return null;
+        int seconds=buffer+(int)Math.ceil(path.meters()/1.2);
+        return new Leg(Mode.WALK,"步行",from.name,to.name,"",seconds,path.meters(),0,"","",
+                path.points(),false,path.portals());
+    }
+    private record WalkLink(int node,Leg leg) {}
+    private List<WalkLink> access(Stop point,int limit,boolean entering,int innerRadius,int radius) {
+        return access(point,limit,entering,innerRadius,radius,false);
+    }
+    private List<WalkLink> access(Stop point,int limit,boolean entering,int innerRadius,int radius,boolean hubsOnly) {
+        var result=new ArrayList<WalkLink>();
+        int budget=Math.max(limit,50);
+        for(var link:nearby(point.point,Math.min(radius,budget+1))){
+            if(link.metres<=innerRadius)continue;
+            int id=link.node;
+            var stop=stops.get(id);
+            if(hubsOnly && !metro.containsKey(stop.point) && !coachStops.contains(id))continue;
+            var start=entering?point:stop;
+            var end=entering?stop:point;
+            if(metro.containsKey(stop.point) && FootGraph.distance(point.point,stop.point)<50){
+                result.add(new WalkLink(id,new Leg(Mode.WALK,"步行",start.name,end.name,"",0,0,0,"","",
+                        List.of(start.point,end.point))));
+                continue;
+            }
+            int endpointId=metro.getOrDefault(point.point,-1);
+            var leg=walk(start,entering?endpointId:id,end,entering?id:endpointId,budget,0);
+            if(leg==null)continue;
+            if(leg.shortAccess())leg=new Leg(Mode.WALK,"步行",leg.from(),leg.to(),"",0,0,0,"","",leg.shape());
+            if(leg.meters()<=limit)result.add(new WalkLink(id,leg));
+        }
+        return result;
+    }
+    private List<WalkLink> transfers(int id){
+        return transfers.computeIfAbsent(id,source->{
+            var result=new ArrayList<WalkLink>();
+            for(var link:changes.get(source)){
+                int dest=link.node;
+                var leg=walk(stops.get(source),source,stops.get(dest),dest,coachStops.contains(source)||coachStops.contains(dest)?1200:650,60);
+                if(leg!=null)result.add(new WalkLink(dest,leg));
+            }
+            return result;
+        });
+    }
+    List<Candidate> routes(String origin,String destination,int maxWalk,java.time.Instant departure) {
+        return routes(origin,destination,maxWalk,departure,null);
+    }
+    List<Candidate> routes(String origin,String destination,int maxWalk,java.time.Instant departure, Forecast forecast) {
+        return routes(origin,destination,maxWalk,departure,forecast,new LinkedHashSet<>());
+    }
+    List<Candidate> routes(String origin,String destination,int maxWalk,java.time.Instant departure, Forecast forecast,Set<String> notes) {
+        return routes(origin,destination,maxWalk,departure,forecast,notes,"fast");
+    }
+    List<Candidate> routes(String origin,String destination,int maxWalk,java.time.Instant departure,
+                           Forecast forecast,Set<String> notes,String preference) {
+        var a=resolve(origin);var b=resolve(destination);
+        boolean regional=!Region.require(a.point,false).equals(Region.require(b.point,false));
+        int rounds=regional?9:FootGraph.distance(a.point,b.point)>20000?6:4;
+        if(a.point.equals(b.point)) throw new IllegalArgumentException("起点和终点重合");
+        var result=new ArrayList<Candidate>();
+        var direct=walk(a,metro.getOrDefault(a.point,-1),b,metro.getOrDefault(b.point,-1),maxWalk,0);
+        if(direct!=null)result.add(new Candidate(List.of(direct)));
+        var access=new ArrayList<WalkLink>();
+        var exit=new ArrayList<WalkLink>();
+        int previous=-1;
+        for(int radius:new int[]{1365,2600,5000}){
+            if(previous>=maxWalk || previous>0 && !result.isEmpty())break;
+            access.addAll(access(a,maxWalk,true,previous,radius));
+            exit.addAll(access(b,maxWalk,false,previous,radius));
+            if(previous<0 && maxWalk>1365){
+                access.addAll(access(a,maxWalk,true,1365,2600,true));
+                exit.addAll(access(b,maxWalk,false,1365,2600,true));
+            }
+            previous=radius;
+            if(access.isEmpty() || exit.isEmpty())continue;
+            for(Mode only:new Mode[]{null,Mode.BUS,Mode.METRO})
+                scan(access,exit,only,0,maxWalk,result,departure,forecast,only==null?rounds:Math.min(rounds,6),regional);
+            if(regional)scan(access,exit,null,0,maxWalk,result,departure,forecast,Math.min(rounds,6),false);
+            if(preference.equals("walk"))scan(access,exit,null,86400,maxWalk,result,departure,forecast,rounds,regional);
+            scan(access,exit,null,3,maxWalk,result,departure,forecast,rounds,regional);
+        }
+        if(result.isEmpty()){
+            if(access.isEmpty() || exit.isEmpty()){
+                String side=access.isEmpty()?(exit.isEmpty()?"起点和终点":"起点"):"终点";
+                notes.add(side+"附近没有找到符合步行上限的可达站点。可把图钉移到实际出入口或公交站旁，再查询。");
+            }else{
+                notes.add("两端都能接入站点，但在所选时段、步行上限和换乘范围内未找到通路。");
+            }
+        }
+        return result.stream().distinct().toList();
+    }
+
+    private static long score(Label l,int penalty){return (long)l.seconds+(long)penalty*l.walked;}
+    private static void offer(Label[] next,int i,Label value,int penalty) {
+        if (next[i]==null || score(value,penalty)<score(next[i],penalty)) next[i]=value;
+    }
+    private void scan(List<WalkLink> access,List<WalkLink> exit,Mode only,int penalty,int limit,List<Candidate> out,java.time.Instant departure,Forecast forecast,int rounds,boolean includeCoaches) {
+        int month=departure.atZone(Planner.ZONE).getMonthValue();
+        Label[] ready=new Label[stops.size()];
+        for(var n:access) {
+            ready[n.node]=new Label(null,n.leg,n.leg.seconds(),n.leg.meters());
+        }
+        for(int round=0;round<rounds;round++) {
+            Label[] reached=new Label[stops.size()];
+            for(Line line:lines) {
+                boolean coach=Coaches.paid(line.name);
+                if(coach && !includeCoaches || only!=null && line.mode!=only) continue;
+                // An unbounded night or peak-only bus must not be offered as all-day service.
+                if(line.mode==Mode.BUS && (line.first.isBlank() || line.last.isBlank())
+                        && (line.name.contains("夜间") || line.name.contains("高峰")))continue;
+                boolean reachable=false;
+                for(int id:line.ids) if(ready[id]!=null){reachable=true;break;}
+                if(!reachable)continue;
+                var season=HubTime.season(line.name,line.terminal,month);
+                String first=season==null?line.first:season.first(),lastTime=season==null?line.last:season.last();
+                String city=Region.operator(line.name).name();
+                Label boarding=null;
+                int boardSeconds=0, arrivalSeconds=0;
+                int defaultWait=line.mode==Mode.METRO?180:360;
+                int boardIndex=0,running=0,meters=0,offset=0,startOffset=0;
+                for(int i=0;i<line.ids.length;i++) {
+                    int id=line.ids[i];
+                    if(i>0) offset+=line.times[i-1];
+                    if(boarding!=null) {
+                        running+=line.times[i-1]; meters+=line.distances[i-1];
+                        int ride=line.mode==Mode.BUS && RoadProfile.available(city) && !coach && !line.name.equals("扬州·仪征99路")
+                                ? Forecast.busSeconds(running,departure.plusSeconds(boardSeconds),city) : running;
+                        int seconds=boardSeconds+ride;
+                        arrivalSeconds=seconds;
+                        if(reached[id]==null || seconds+(long)penalty*boarding.walked<score(reached[id],penalty)) {
+                            var leg=new Leg(line.mode,line.name,stops.get(line.ids[boardIndex]).name,stops.get(id).name,
+                                    line.terminal,running,meters,defaultWait,
+                                    shifted(first,startOffset),shifted(lastTime,startOffset),
+                                    line.trace.points.subList(line.trace.offset[boardIndex],line.trace.offset[i]+1),
+                                    line.trace.gaps[i]!=line.trace.gaps[boardIndex]);
+                            reached[id]=new Label(boarding,leg,seconds,boarding.walked);
+                        }
+                    }
+                    Label here=ready[id];
+                    if(i+1==line.ids.length || here==null || sameService(here,line)) continue;
+                    int wait=forecast!=null && line.mode==Mode.METRO
+                            ? forecast.metroWait(line.name,departure.plusSeconds(here.seconds)) : defaultWait;
+                    if(line.mode==Mode.BUS)wait=BorderBus.estimate(line.name,line.terminal,departure.plusSeconds(here.seconds),wait,shifted(first,offset)).seconds();
+                    if(wait<0)continue;
+                    int proposed=here.seconds+wait;
+                    if(boarding!=null && proposed+(long)penalty*here.walked >= arrivalSeconds+(long)penalty*boarding.walked)
+                        continue;
+                    if(!Planner.inService(departure.plusSeconds(proposed),shifted(first,offset),shifted(lastTime,offset)))
+                        continue;
+                    boarding=here;
+                    boardSeconds=proposed;
+                    boardIndex=i;
+                    running=0;
+                    meters=0;
+                    startOffset=offset;
+                }
+            }
+            List<Label> finishes=new ArrayList<>();
+            for(var n:exit) {
+                var best=reached[n.node];
+                if(best==null || best.walked+n.leg.meters()>limit) continue;
+                var last=n.leg;
+                finishes.add(new Label(best,last,best.seconds+last.seconds(),best.walked+n.leg.meters()));
+            }
+            finishes.sort(Comparator.comparingLong(l->score(l,penalty)));
+            finishes.stream().limit(forecast==null?2:6).map(LocalNetwork::candidate).forEach(out::add);
+            // A six-ride itinerary via Yizheng can beat a four-ride detour via Zhenjiang.
+            if(round+1==rounds) break;
+            ready=new Label[stops.size()];
+            for(int id=0;id<reached.length;id++) {
+                var best=reached[id]; if(best==null) continue;
+                for(var n:transfers(id)) {
+                    if(best.walked+n.leg.meters()>limit) continue;
+                    var transfer=n.leg;
+                    offer(ready,n.node,new Label(best,transfer,best.seconds+transfer.seconds(),best.walked+n.leg.meters()),penalty);
+                }
+            }
+        }
+    }
+    private static boolean sameService(Label label,Line next) {
+        for(var last=label;last!=null;last=last.before) {
+            if (last.leg.mode()!=Mode.WALK)
+                return last.leg.line().equals(next.name) && (next.mode==Mode.METRO || last.leg.direction().equals(next.terminal));
+        }
+        return false;
+    }
+    private static String shifted(String raw,int seconds) {
+        if (raw.length()!=4 || raw.charAt(0)<'0' || raw.charAt(0)>'9') return "";
+        int t=Integer.parseInt(raw);
+        int m=(t/100*60+t%100+seconds/60)%1440;
+        return Integer.toString(10000+(m/60)*100+m%60).substring(1);
+    }
+    private static Candidate candidate(Label end) {
+        var legs=new ArrayList<Leg>();
+        for(var label=end;label!=null;label=label.before) legs.add(label.leg);
+        Collections.reverse(legs);
+        return new Candidate(List.copyOf(legs));
+    }
+}

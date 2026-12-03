@@ -1,0 +1,230 @@
+:root{--navy:#30486a;--deep:#292d35;--red:#ad382e;--green:#188341;--paper:#edf3f8;--line:#d5dce6;--muted:#586172}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;color:var(--deep);background:var(--paper);font:15px/1.55 Inter,"Microsoft YaHei",sans-serif}
+h1,h2,h3,p{margin:0}
+header{background:linear-gradient(90deg,rgba(18,36,65,.92),rgba(18,36,65,.67) 24%,rgba(18,36,65,.07) 52%,rgba(18,36,65,.29)),url('/xuanwu.jpg') center 9%/cover;color:#fff}
+.header-inner,main{max-width:1200px;margin:auto;padding:0 36px}
+.header-inner{height:clamp(188px,min(17vw,24vh),265px);display:flex;align-items:center;gap:19px;padding-bottom:32px;position:relative}
+h1{font:700 clamp(34px,4vw,56px)/1.25 "STKaiti",KaiTi,serif;letter-spacing:.10em}
+.header-inner p{color:#f6eddb;letter-spacing:.28em;margin:7px 2px 0}
+.mark{background:var(--red);outline:1px solid #f4d7ab;outline-offset:-5px;color:#fff2ce;display:grid;place-items:center;font:700 37px KaiTi,serif;width:59px;height:66px;border-radius:5px;transform:rotate(-3deg)}
+.credit{position:absolute;right:36px;bottom:47px;color:white;background:#162543ba;font-size:12px;text-decoration:none;padding:4px 10px;border-radius:4px}
+main{padding-top:32px;padding-bottom:165px}header+main{margin-top:-36px;padding-top:0;position:relative}
+.search-panel,.card{border:1px solid var(--line);border-radius:14px;background:white}
+.search-panel{padding:24px;box-shadow:0 12px 40px #24396014}
+#form{display:grid;grid-template-columns:minmax(305px,34%) 1fr;gap:20px 28px;grid-template-areas:"journey map" "controls map";grid-template-rows:auto 1fr}
+.journey{grid-area:journey}.controls{grid-area:controls}#map-panel{grid-area:map;min-width:0}
+.modes{display:flex;border-radius:10px;padding:4px;background:#edf0f5;gap:3px}
+.modes label{position:relative;flex:1;text-align:center;padding:9px 3px;font-weight:650;border-radius:7px;cursor:pointer}
+.modes input{position:absolute;opacity:0}
+.modes label:has(:checked){color:white;background:var(--navy)}
+.hint,#stamp,#notes,#status,.meta{color:var(--muted);font-size:13px;line-height:1.65}
+#availability{margin:9px 2px 18px}
+.places{position:relative;display:grid;gap:12px 8px;grid-template-columns:minmax(0,1fr) auto}
+#swap{
+  grid-column:2;grid-row:1/3;align-self:center;width:40px;height:40px;
+  background:#f5f7fc;border:1px solid var(--line);color:var(--navy);
+  border-radius:50%;font:23px "Segoe UI Symbol",sans-serif;
+}
+#swap:hover,#to-detail:hover{background:#e6eef8}
+.places input:focus,select:focus,input[type=datetime-local]:focus{outline:2px solid #7284a1;outline-offset:1px;background:white}
+#query-error{color:#972820;font-size:13px;grid-column:1/-1}
+#submit:not(:disabled)::after{content:"→";margin-left:12px}
+#submit:disabled{cursor:progress;opacity:.85}
+@media(prefers-reduced-motion:no-preference){
+  #submit:disabled::before{
+    content:"";display:inline-block;width:12px;height:12px;vertical-align:middle;margin-right:8px;
+    border:2px solid #ffffff61;border-top-color:white;border-radius:50%;animation:spin .8s linear infinite;
+  }
+  @keyframes spin{to{transform:rotate(360deg)}}
+}
+
+.places label,.controls>label{display:grid;gap:5px;color:var(--muted);font-size:13px;min-width:0}
+.places label{grid-template-columns:33px minmax(0,1fr);align-items:center;font-weight:650;color:var(--green);padding-left:20px;position:relative}
+.places label:last-child{color:var(--red)}
+.places label::before{content:"";position:absolute;left:2px;width:9px;height:9px;border-radius:50%;background:currentColor}
+.places::before{content:"";position:absolute;left:6px;top:25%;height:50%;border-left:1px dashed #b4bfc1}
+.places input,select,input[type=datetime-local]{width:100%;min-width:0;font:400 15px Inter,"Microsoft YaHei",sans-serif;border:1px solid #caced6;border-radius:7px;background:#f8f9fb;height:43px;padding:0 10px;color:var(--deep)}
+.controls{display:grid;grid-template-columns:1fr 1fr;align-content:start;gap:16px 13px}
+#depart-control,#refresh-control,.controls button{grid-column:1/-1}
+#refresh-control label{font-size:14px;cursor:pointer}#refresh{accent-color:var(--navy);margin-left:0}
+button{cursor:pointer}button:disabled{opacity:.6}
+.controls button,.map-tools button{min-height:44px;border:0;border-radius:7px;background:var(--red);color:white;font:600 16px "Microsoft YaHei",sans-serif}
+.controls button:hover{background:#873723}
+.map-tools,.picks{display:flex;gap:6px;align-items:center}
+.map-tools button{min-height:34px;padding:0 11px;background:white;color:var(--deep);border:1px solid #caced6;font-size:13px}
+.map-tools button:hover{background:#f1f3f8}
+#pick-origin{--accent:var(--green)}
+#pick-destination{--accent:var(--red)}
+.picks button{color:var(--accent)}
+.picks button[aria-pressed=true]{color:white;background:var(--accent);border-color:var(--accent)}
+
+.result-head{display:flex;align-items:baseline;justify-content:space-between;gap:7px;margin:25px 0 12px;flex-wrap:wrap}
+
+h2{font:700 25px/1.4 KaiTi,serif;letter-spacing:.09em;color:#263d5c}
+.result-head h2::before{
+  content:"";display:inline-block;width:24px;height:20px;margin-right:9px;background:var(--red);
+  clip-path:polygon(0 100%,0 6%,21% 6%,21% 28%,40% 28%,40% 6%,60% 6%,60% 28%,79% 28%,79% 6%,100% 6%,100% 100%,65% 100%,65% 68%,63% 60%,58% 55%,50% 53%,42% 55%,37% 60%,35% 68%,35% 100%);
+}
+.result-head{padding:0 3px;align-items:center}
+#stamp:not(:empty),#status:not(:empty){background:#f8fbffdf;border-radius:5px;padding:5px 10px;width:fit-content;color:#304260}
+#context,#decision{padding:13px 18px;font-size:14px;border-radius:7px;color:#294263;background:#f5f9ff;border-left:3px solid var(--navy)}
+#notes{background:#f9fbfded;border-radius:10px}
+.card {margin:14px 0;padding:17px 24px;overflow-wrap:anywhere}
+
+summary {cursor:pointer;list-style:none}
+summary::-webkit-details-marker {display:none}
+summary::after {content:"";position:absolute;top:13px;right:4px;width:9px;height:9px;border-width:0 2px 2px 0;border-style:solid;color:#75717c;transform:rotate(45deg)}
+.card[open] summary::after {transform:rotate(225deg)}
+.card summary {position:relative}
+.card h3 {font-size:14px;font-weight:500;font-variant-numeric:tabular-nums}
+.card h3 strong {font-size:26px;font-weight:650}
+.card h3 span {margin-left:16px;font-weight:600}
+.summary-line {display:flex;flex-wrap:wrap;gap:7px;align-items:center;margin:7px 0 10px}
+.pill {background:#f1f0f4;border-radius:4px;padding:3px 9px;font-size:14px}
+.BUS {background:#eceff3;color:#242c3a}
+.METRO {background:#e8effa;color:#30486a}
+.breakdown {display:flex;gap:3px 16px;flex-wrap:wrap;margin-top:6px;font-size:13px}
+.breakdown span {white-space:nowrap}
+.details {list-style:none;margin:16px 0 0;border-top:1px dashed var(--line);padding:14px 0 0 24px}
+.details li {position:relative;padding:0 0 16px}
+.details li:last-child {padding:0}
+.details li::before {content:"";position:absolute;left:-21px;top:6px;width:10px;height:10px;border-radius:50%;background:#9997a2}
+.details li:not(:last-child)::after {content:"";position:absolute;left:-17px;top:16px;bottom:-6px;width:2px;background:#dddce3}
+.details li:first-child::before {background:var(--green)}
+.details li:last-child:not(:first-child)::before {background:var(--red)}
+.details .origin {color:var(--green);font-weight:650}
+.details .destination {color:var(--red);font-weight:650}
+.details small {display:block;color:var(--muted)}
+#notes {padding:16px 24px 16px 38px}
+#notes:empty,#status:empty,#stamp:empty {display:none}
+:focus-visible,.modes label:has(:focus-visible){outline:3px solid #b67529;outline-offset:2px}
+footer{text-align:center;margin-top:18px;font-size:13px}
+footer a{display:inline-block;padding:4px 12px;border-radius:6px;background:#f5f8fbd9;text-decoration:none}
+footer a:hover{text-decoration:underline}footer a,.search-panel a{color:var(--navy)}.search-panel>p{margin:14px 0}
+.map-frame{position:relative;margin:10px 0 7px;border:1px solid #ccd3de;border-radius:8px;overflow:hidden}
+#picker{margin:0;height:clamp(332px,44vh,400px);border:0;border-radius:0}
+.map-tools{flex-wrap:wrap;justify-content:flex-end}.picks{margin-right:auto}
+.map-info{display:flex;gap:4px 16px;flex-wrap:wrap}#map-source{font-weight:650;color:var(--navy)}
+.aim{position:absolute;left:50%;top:50%;pointer-events:none;filter:drop-shadow(0 0 1px white) drop-shadow(0 0 1px white)}
+.aim::before,.aim::after{content:"";position:absolute;transform:translate(-50%,-50%);background:#283751}
+.aim::before{height:18px;width:2px}.aim::after{height:2px;width:18px}
+.location-pin{width:32px;height:44px;cursor:grab;filter:drop-shadow(0 1px 2px #23382970);--pin:var(--green)}
+.location-pin.destination{--pin:var(--red)}
+.location-pin b{display:grid;place-items:center;width:32px;height:32px;border:2px solid white;background:var(--pin);color:white;border-radius:50%;font:700 15px "Microsoft YaHei",sans-serif}
+.location-pin::after{content:"";display:block;margin:-3px auto 0;width:0;height:0;border-left:7px solid transparent;border-right:7px solid transparent;border-top:15px solid var(--pin)}
+#picker button{min-height:0;padding:0}#picker button span{margin-left:0}
+body.map-open{overflow:hidden}
+#map-panel.expanded{position:fixed;inset:0;z-index:1000;background:white;display:flex;flex-direction:column;padding:10px 14px}
+.expanded .map-frame{flex:1;min-height:0}.expanded #picker{height:100%}.expanded .map-tools{margin-top:0}
+@media(max-width:640px){.map-tools button{font-size:12px;padding:0 6px}.picks{gap:4px}.places{flex-direction:column;align-items:stretch}.places .arrow{display:none}}
+#picker{z-index:0;background:#e5e9f0}
+@media(max-width:880px){
+  #form{display:flex;flex-direction:column;gap:16px}
+  #picker{height:340px}.expanded #picker{height:100%}
+  .header-inner,main{padding-left:16px;padding-right:16px}
+  header{background-image:linear-gradient(90deg,#122441e6,#122441a8 55%,#12244117 75%),url('/xuanwu.jpg');background-position:35% center}
+  .header-inner{gap:12px;padding-bottom:50px}
+  .credit{right:16px;bottom:44px;font-size:11px}
+  .search-panel,.card{padding:16px}
+  .header-inner p{font-size:13px}
+  main{padding-bottom:120px}
+  .places input,select,input[type=datetime-local]{font-size:16px}
+  .result-head{background:#edf3f8eb;padding:6px 8px;border-radius:6px}
+
+  .mark{width:45px;height:52px;font-size:29px}
+  .map-tools,.picks{gap:4px}
+}
+/* 2019南京梅花山梅花02, 西安兵马俑 (CC BY-SA 4.0). */
+.landscape {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    linear-gradient(180deg, #d4e0ecad 8%, #edf3fa42 48%, #fff5ef14),
+    #dce6ee url("/meihua.jpg?v=225") center 36% / cover no-repeat;
+}
+#route-path {position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#map-panel:not(.browsing) #overview,.browsing .aim,.browsing #center-pick {display:none}
+#route-tabs {display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:5px;margin-top:10px;flex-shrink:0}
+#route-tabs button,.see-map {
+  padding:7px 9px;color:var(--navy);font:600 13px "Microsoft YaHei",sans-serif;
+  background:white;border:1px solid var(--line);border-radius:6px;white-space:nowrap;
+}
+#route-tabs button:hover,.see-map:hover {background:#edf3fa}
+#route-tabs button[aria-pressed=true] {background:var(--navy);border-color:var(--navy);color:#fff}
+#route-key {display:flex;flex-wrap:wrap;gap:3px 14px;font-size:13px;margin:5px 0}
+#route-key small {align-self:center;font-size:12px;color:var(--muted)}
+.route-swatch::before {content:"";width:20px;display:inline-block;border-top:4px solid var(--stroke);vertical-align:middle;margin-right:6px}
+.route-swatch.bus-mark::before {border-top:6px double var(--stroke);background:white}
+.route-swatch.dashed::before {border-top-style:dashed;border-top-width:3px}
+.card.selected {border-color:var(--navy);border-left:4px solid var(--navy)}
+.plan-number {color:var(--navy);margin-right:15px;font-size:14px}
+.map-info {align-items:center;column-gap:10px}
+#to-detail {margin-left:auto;background:#f1f5fa;border:0;color:var(--navy);padding:6px 9px;border-radius:5px;font:600 13px "Microsoft YaHei",sans-serif}
+#route-tabs button {min-width:0;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;column-gap:9px;padding:6px 2px;line-height:1.45;font-variant-numeric:tabular-nums}
+#route-tabs button span {font-weight:400}
+#route-tabs button b {font-weight:700}
+.detail-bar {display:flex;align-items:center;justify-content:space-between;gap:8px 16px;flex-wrap:wrap;margin:13px 0 0;border-top:1px dashed var(--line);padding-top:12px}
+.detail-bar .breakdown {margin:0;color:var(--muted)}
+.sequence {display:inline-flex;gap:7px;align-items:center}
+.next-leg {font:20px/1 sans-serif;color:#78849b}
+.summary-line {margin:5px 0 6px}
+.summary-line .BUS {background:#eceff3;color:#242c3a}
+.card {scroll-margin:16px}
+.card summary {padding-right:24px}
+.card summary:focus-visible {outline-offset:5px;border-radius:4px}
+.card summary:hover h3 {color:var(--navy)}
+.leg-title {display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px;margin-bottom:3px}
+.leg-title span {font-size:13px;color:var(--muted)}
+.details small {margin-top:2px}
+.details li:not(:last-child)::after {background:var(--leg);opacity:.7}
+.details {border:0;margin-top:4px}
+@media(min-width:881px){
+  .card summary{display:grid;grid-template-columns:238px 1fr;align-items:center;gap:6px 24px}
+  .card h3{grid-row:span 2}
+  .summary-line{margin:0}
+}
+@media(max-width:640px){
+  #route-tabs {gap:4px}
+  #route-tabs button {flex-direction:column;font-size:12px;min-height:45px}
+  #route-tabs button b {font-size:13px}
+  .map-tools button,.see-map,#to-detail {min-height:37px}
+  .map-info:has(#to-detail:not([hidden])) #map-hint {order:3;flex-basis:100%}
+  .card .pill{padding:3px 6px;font-size:13px}
+  .card .route-swatch::before{width:14px;margin-right:4px}
+  .card h3 span{display:inline-block}
+  .card summary{padding-right:18px}
+}
+@media(max-width:355px){
+  .map-tools .picks,.map-tools>.picks button,.map-tools>button {flex:1}
+  .map-tools .picks {flex-basis:100%}
+  #route-tabs button b {font-size:12px}
+  .places label{padding-left:15px}
+}
+@media(max-width:420px){.card h3 span{margin-left:7px}.plan-number{margin-right:8px}}
+.focus-walk {border:1px solid var(--line);border-radius:5px;background:white;color:var(--navy);padding:4px 8px;font-size:13px}
+.focus-walk:hover {background:#edf3fa}
+#region-layer {position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#region-focus {width:auto;min-width:104px;margin:0;height:34px;min-height:34px;padding:0 6px;font-size:13px;color:var(--deep);background:white;border:1px solid #ccd5e2;border-radius:7px}
+@media(max-width:640px){#region-focus{height:37px;min-width:95px}}
+#picker #region-layer {z-index:1}
+.leaflet-container #region-layer {z-index:450!important}
+#picker .maplibregl-marker {z-index:2}
+#picker .maplibregl-control-container > div{z-index:3}
+.regional.all-cities :is(#route-path,.location-pin,.aim,#center-pick){visibility:hidden}
+.regional.all-cities .map-info #map-hint {font-size:0}
+.regional.all-cities .map-info #map-hint::after {content:"点城市名放大 · 淡色区域暂未覆盖";font-size:13px}
+@media(max-width:640px){
+ #map-panel .map-tools .picks {flex:1 0 100%;margin:0}
+ #map-panel .map-tools>button,#region-focus {flex:1;white-space:nowrap}
+}
+.regional.all-cities :is(#center-pick,#route-key){display:none}
+.region-tip{font-size:13px;color:#59677e;margin:8px 0 0}
+.region-tip a{color:#314b70}
+.coverage{border-collapse:collapse;width:100%;font-size:14px}
+.coverage th,.coverage td{padding:9px 6px;border-bottom:1px solid #d9e1ec;text-align:left}
+.coverage th:first-child{white-space:nowrap}
+.coverage thead{background:#edf2f8;color:#304769}
