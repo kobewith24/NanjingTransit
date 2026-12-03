@@ -15,7 +15,7 @@
 git clone https://github.com/kobewith24/NanjingTransit.git
 cd NanjingTransit
 mvn package
-java -Xmx1536m -jar target/nanjing-transit-2.2.7.jar
+java -Xmx1536m -jar target/nanjing-transit-2.2.9.jar
 ```
 
 Windows 用户也可以在项目目录运行 `.\run.ps1`。脚本在缺少 JAR 时自动构建。修改源码后先停止旧进程，再运行 `mvn package`。
@@ -105,5 +105,6 @@ curl -G http://127.0.0.1:8765/api/routes \
 
 - 公交与轨道资料采用 CC BY 4.0。见 [Wang 等的 CPTOND-2025](https://doi.org/10.6084/m9.figshare.29377427) 和 [Cheng、Verma、Cats 的 East Asian Metro Dataset](https://github.com/hanyuchengatdelft/east-asian-metro-dataset)。
 - 地图与步行路网 © OpenStreetMap contributors，衍生数据库遵循 [ODbL](https://www.openstreetmap.org/copyright)。底图由 [OpenFreeMap](https://openfreemap.org/) 提供，© [OpenMapTiles](https://openmaptiles.org/)。
-- [玄武湖全景](https://commons.wikimedia.org/wiki/File:Nanjing_-_Skyline_from_Xuanwu_Lake.jpg) © Ecelan，[玄武湖畔垂柳](https://commons.wikimedia.org/wiki/File:玄武湖春景20200222_02.jpg) © 西安兵马俑。照片及其裁切、调色版本遵循 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)。
+- [玄武湖全景](https://commons.wikimedia.org/wiki/File:Nanjing_-_Skyline_from_Xuanwu_Lake.jpg) © Ecelan，采用 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)。
+- [东南大学四牌楼校区梧桐大道](https://commons.wikimedia.org/wiki/File:2013年10月1日——东南大学四牌楼校区中央大道_-_panoramio.jpg) © `_初音没有来_`，采用 [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/)。两张照片在页面上按窗口裁切并叠加渐变，改编版本分别沿用原许可。
 - 前端依赖的许可文件随 [vendor 目录](src/main/resources/static/vendor) 提供。

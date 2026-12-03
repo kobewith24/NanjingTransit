@@ -136,17 +136,25 @@ body.map-open{overflow:hidden}
   .mark{width:45px;height:52px;font-size:29px}
   .map-tools,.picks{gap:4px}
 }
-/* 玄武湖春景20200222_02, 西安兵马俑 (CC BY-SA 4.0). */
+/* 东南大学四牌楼校区中央大道, _初音没有来_ (CC BY-SA 3.0). */
 .landscape {
   position: fixed;
   inset: 0;
   z-index: -1;
   pointer-events: none;
   background:
-    linear-gradient(105deg, #192f5261, #243e5429 54%, #172f412e),
-    #536775 url("/xuanwu-willow.jpg") center 94% / cover no-repeat;
+    linear-gradient(105deg, #192f5261, #22375038 54%, #14294044),
+    #536775 url("/sipailou-avenue.jpg") center 23% / cover no-repeat;
 }
-/* Continue the banner's dark edges over the lake without softening the photo. */
+/* Keep the vanishing point visible on ultrawide screens. */
+@media (min-aspect-ratio: 2/1) {
+  .landscape { background-position: center, center calc(79vh - 45vw); }
+}
+/* The taller results panel leaves a narrow strip of road visible. */
+@media (min-width: 881px) {
+  body:has(#route-tabs:not([hidden])) .landscape { background-position: center, center bottom; }
+}
+/* Continue the banner's dark edges over the trees without softening the photo. */
 .landscape + header { position: relative; }
 .landscape + header::after {
   content: "";
