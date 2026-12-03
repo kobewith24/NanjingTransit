@@ -136,7 +136,7 @@ body.map-open{overflow:hidden}
   .mark{width:45px;height:52px;font-size:29px}
   .map-tools,.picks{gap:4px}
 }
-/* 东南大学四牌楼校区中央大道, _初音没有来_ (CC BY-SA 3.0). */
+/* 东南大学四牌楼校区中央大道, Zhangzhugang (CC BY-SA 4.0). */
 .landscape {
   position: fixed;
   inset: 0;
@@ -144,15 +144,11 @@ body.map-open{overflow:hidden}
   pointer-events: none;
   background:
     linear-gradient(105deg, #192f5261, #22375038 54%, #14294044),
-    #536775 url("/sipailou-avenue.jpg") center 23% / cover no-repeat;
+    #536775 url("/sipailou-autumn.jpg") center bottom / cover no-repeat;
 }
-/* Keep the vanishing point visible on ultrawide screens. */
-@media (min-aspect-ratio: 2/1) {
-  .landscape { background-position: center, center calc(79vh - 45vw); }
-}
-/* The taller results panel leaves a narrow strip of road visible. */
-@media (min-width: 881px) {
-  body:has(#route-tabs:not([hidden])) .landscape { background-position: center, center bottom; }
+/* Show the empty foreground, with the distant walkers behind the panel. */
+@media (min-width: 881px) and (min-aspect-ratio: 1/1) {
+  .landscape { background-size: cover, clamp(100vw, 332vh, 174vw) auto; }
 }
 /* Continue the banner's dark edges over the trees without softening the photo. */
 .landscape + header { position: relative; }
