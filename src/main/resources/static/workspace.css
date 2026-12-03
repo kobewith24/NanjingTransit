@@ -3,20 +3,13 @@
   border-color: #ffffffbd;
   background: transparent;
 }
-/* Keep the blur on its own layer so the expanded map stays viewport-sized. */
 .search-panel::before {
   content: "";
   position: absolute;
   inset: 0;
   border-radius: inherit;
   pointer-events: none;
-  background: #ffffffe8;
-}
-@supports (backdrop-filter: blur(4px)) {
-  .search-panel::before {
-    background: linear-gradient(180deg, #ffffffed, #ffffffcb 52%, #fffefab5);
-    backdrop-filter: blur(4px);
-  }
+  background: linear-gradient(180deg, #fffffff6, #ffffffe9 52%, #ffffffdb);
 }
 @media (min-width:881px) {
   #form:has(#itinerary:not([hidden])) :is(.journey,.controls) { visibility: hidden; }
@@ -24,7 +17,7 @@
   #cards .card { background: transparent; }
 }
 @media (prefers-reduced-transparency:reduce) {
-  .search-panel::before { background: white; backdrop-filter: none; }
+  .search-panel::before { background: white; }
 }
 #form{position:relative}
 .result-meta{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between}
