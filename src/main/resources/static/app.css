@@ -136,15 +136,26 @@ body.map-open{overflow:hidden}
   .mark{width:45px;height:52px;font-size:29px}
   .map-tools,.picks{gap:4px}
 }
-/* 玄武湖春景20200222_17, 西安兵马俑 (CC BY-SA 4.0). */
+/* 玄武湖春景20200222_02, 西安兵马俑 (CC BY-SA 4.0). */
 .landscape {
   position: fixed;
   inset: 0;
   z-index: -1;
   pointer-events: none;
   background:
-    linear-gradient(180deg, #e2edf533, transparent 45%),
-    #dce6ee url("/xuanwu-spring.jpg") center 12% / cover no-repeat;
+    linear-gradient(105deg, #192f5261, #243e5429 54%, #172f412e),
+    #536775 url("/xuanwu-willow.jpg") center 94% / cover no-repeat;
+}
+/* Continue the banner's dark edges over the lake without softening the photo. */
+.landscape + header { position: relative; }
+.landscape + header::after {
+  content: "";
+  pointer-events: none;
+  position: absolute;
+  inset: 100% 0 auto;
+  height: clamp(96px, 23vh, 260px);
+  background: linear-gradient(90deg, #20314b, #43546e 24%, #8793a1 55%, #677281 88%, #202833 98%);
+  mask-image: linear-gradient(#000, #0007 35%, transparent);
 }
 #route-path {position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 #map-panel:not(.browsing) #overview,.browsing .aim,.browsing #center-pick {display:none}
