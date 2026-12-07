@@ -106,6 +106,13 @@ final class Planner {
                 board=cursor.plusSeconds(next.seconds()).truncatedTo(java.time.temporal.ChronoUnit.SECONDS);
                 wait=next.note();
                 ride="道路模型估算车程及走向 · 无实时车况";
+            } else if (leg.line().equals(NingmaExpress.LINE)) {
+                int waitSeconds = NingmaExpress.waitSeconds(leg.direction(), cursor, leg.first());
+                if (waitSeconds < 0) return null;
+                boardings++;
+                board = cursor.plusSeconds(waitSeconds).truncatedTo(java.time.temporal.ChronoUnit.SECONDS);
+                wait = "宁马快车 · 两端按公布发车时刻，中途按车程推算";
+                ride = "按站距和五站停靠估算";
             } else if (forecast!=null) {
                 boardings++;
                 var predicted=forecast.estimate(leg,cursor,cutoff);
@@ -139,7 +146,7 @@ final class Planner {
                     }else ride="基础车程 · 缺少分时路速";
                 }
             }
-            if(leg.mode()==Mode.BUS && (leg.first().isBlank() || leg.last().isBlank())
+            if(leg.mode()==Mode.BUS && !Coaches.paid(leg.line()) && (leg.first().isBlank() || leg.last().isBlank())
                     && !wait.equals("到站预报"))ride+=" · 首末班待核实";
             if(leg.line().equals("扬州·仪征99路") && duration==leg.seconds())ride="参考 2025 年单次乘车记录 · 分段和反向估算";
             Instant end = board.plusSeconds(duration);

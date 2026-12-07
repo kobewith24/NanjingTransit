@@ -6,6 +6,7 @@ target/
 .idea/
 *.iml
 data/observations.jsonl
+data/coach-calendar.tsv
 
 .env.*
 __pycache__/

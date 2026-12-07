@@ -1,5 +1,7 @@
 # 南京通勤 · NanjingTransit
 
+**当前版本 v1.1** · [升级前的 v1.0 备份](https://github.com/kobewith24/NanjingTransit/tree/v1.0)
+
 给定起点、终点和出发时间，比较南京及周边六市的公共交通路线。规划器把步行、公交、地铁和需单独购票的城际班车连起来，逐段计算到站时间，检查能否赶上下一班车。
 
 **覆盖城市**　南京、扬州、镇江、常州、滁州、马鞍山、宣城  
@@ -15,7 +17,7 @@
 git clone https://github.com/kobewith24/NanjingTransit.git
 cd NanjingTransit
 mvn package
-java -Xmx1536m -jar target/nanjing-transit-2.2.12.jar
+java -Xmx1536m -jar target/nanjing-transit-1.1.0.jar
 ```
 
 Windows 用户也可以在项目目录运行 `.\run.ps1`。脚本在缺少 JAR 时自动构建。修改源码后先停止旧进程，再运行 `mvn package`。
@@ -24,12 +26,12 @@ Windows 用户也可以在项目目录运行 `.\run.ps1`。脚本在缺少 JAR �
 
 ## 试一条路线
 
-1. 选择「指定时间预测」，设为下一个工作日的 15:44。
+1. 选择「指定时间预测」，选一个未来日期的 15:44。有对应乘车日售票记录时，会比较城际客运，例如本版的 2026-12-08。
 2. 输入「扬州市图书馆」和「总统府」，也可以在地图选点并拖动图钉。
 3. 选择「最早到达」，步行上限设为 5 公里，点击「查询路线」。
 4. 悬停方案或地图线路查看详情，点击方案固定侧栏，按 `Esc` 返回。标有「票」的方案需要另购车票。
 
-可以把出发时间调晚十分钟，观察错过班车后到达时间和首选路线如何变化。地图按线路区分地铁颜色，公交用双线，步行用虚线，并标出乘降、换乘站和已知出入口。
+方案标签显示预计到达时刻和换乘次数。购票段显示预留 10 分钟进站后的余量、同方向下一班或末班提示，以及售票来源。把出发时间调晚十分钟，可以观察首选路线如何变化。地图按线路区分地铁颜色，公交用双线，步行用虚线，并标出乘降、换乘站和已知出入口。
 
 ## 路线如何计算
 
@@ -48,12 +50,12 @@ Windows 用户也可以在项目目录运行 `.\run.ps1`。脚本在缺少 JAR �
 | 资料 | 当前版本 |
 | --- | --- |
 | [七市公交站序](src/main/resources/static/region-bus.tsv) | 5,263 条定向站序，含往返与区间车，主要来自 2025 年线网 |
-| [枢纽班次](src/main/resources/static/hub-times.tsv) | 204 个方向有班距、首末班或逐班时刻 |
-| [城际发车记录](src/main/resources/static/coaches.tsv) | 26 组上下车点、149 条记录，含 2026 年 12 月售票快照和 8 月机场班表 |
-| [分时路况](src/main/resources/static/region-roads.tsv) | 南京、扬州、镇江、常州的主城区道路指数，取 2026 年 11 月 26 日至 12 月 2 日与 2025 年同期参考值 |
+| [枢纽班次](src/main/resources/static/hub-times.tsv) | 266 个方向，其中 40 个有逐班表、21 个有首末班、205 个有班距 |
+| [城际发车记录](src/main/resources/static/coaches.tsv) | 基础档案含 26 组上下车点、149 条记录。新增[按乘车日的售票班表](src/main/resources/static/coach-calendar.tsv)，2026-12-08 有 21 个方向、107 条记录 |
+| [分时路况](src/main/resources/static/region-roads.tsv) | 南京、扬州、镇江、常州的主城区道路指数，取 2026 年 11 月 26 日至 12 月 6 日与 2025 年同期参考值 |
 | [跨市车流](src/main/resources/static/corridor-flow.tsv) | 统计口径各异，仅供查阅，不直接换算成公交车速 |
 
-**两种模式的城际班车都采用参考时刻表。** 票价、余票、临时停运及机场班车乘车资格需要向运营方确认。滁州、马鞍山、宣城缺少同口径分时路速。预测精度尚未经独立乘车记录验证。线网缺口、步行上限及搜索范围都会影响结果，暂不含国铁。
+**两种模式按北京时间的实际上车日期匹配城际售票记录。** 销售页覆盖其他日期时不会沿用其发车时间。机场常规班表单独显示来源日期与乘车条件。宁马 S2 在普通车之外加入五站快车，双向 09:00–16:00 整点发车，工作日另含太白往西善桥的 07:09。两端发车采用[南京市政府公布的运营安排](https://www.nanjing.gov.cn/hdjl/hygq/202604/t20260422_5828019.html)，中途时刻与车程按站距估算。 票价、余票、临时停运及机场班车乘车资格需要向运营方确认。滁州、马鞍山、宣城缺少同口径分时路速。预测精度尚未经独立乘车记录验证。线网缺口、步行上限及搜索范围都会影响结果，暂不含国铁。
 
 [数据来源、计算口径和许可](src/main/resources/static/data-sources.html) · [未参与规划的待核实记录](src/main/resources/static/pending.tsv)
 
@@ -83,6 +85,12 @@ curl -G http://127.0.0.1:8765/api/routes \
 `maxWalk` 的单位为米。`preference` 接受 `fast`、`walk`、`transfers`。使用 `mode=forecast` 时传入未来的北京时间 `departure`，格式为 `YYYY-MM-DDTHH:mm`。本地选点支持 `wgs:经度,纬度`。结果包含路线分段、地图轨迹、时间来源和数据限制。
 
 `GET /api/status` 查看服务状态，`GET /api/map/names?q=站名` 查询地点建议。
+
+## 更新售票班表
+
+Windows 安装 Python 的 `requests` 和 `beautifulsoup4` 后，运行 `.\run.ps1 -RefreshData` 即可在启动时更新本地售票班表。更新文件保存到 `data/coach-calendar.tsv`，下次启动继续使用，无需重新构建。手动启动 JAR 时可在 `-jar` 前加 `-Dtransit.coachCalendar=data/coach-calendar.tsv`。本地文件校验失败时服务使用内置资料。
+
+要更新随仓库发布的班表，在项目中运行 `python tools/refresh_coach_calendar.py`，然后重新打包并启动服务。脚本读取公开售票页每条记录的乘车日期，核对上下车站和方向。同一来源、同一日期的数据整批替换，其他日期保留。十个来源全部读取成功后才写入。余票请以购票时页面为准。
 
 ## 测试与数据重建
 

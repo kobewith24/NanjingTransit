@@ -43,7 +43,7 @@ class TransitService {
             if (when.isBefore(observed.minusSeconds(60))) throw new IllegalArgumentException("预测出发时间应为现在或未来");
             var candidates=local.routes(start,end,maxWalk,when,forecast,notes,preference);
             var options=Planner.rank(candidates,when,Map.of(),Map.of(),maxWalk,preference,forecast,observed);
-            notes.add("公交线路历史不足时，南京、扬州、镇江、常州分别采用本市 2026 年 11 月 26 日至 12 月 2 日及 2025 年同期道路指数。滁州、马鞍山、宣城缺少分时指数，按基础车程估算。");
+            notes.add("公交线路历史不足时，南京、扬州、镇江、常州分别采用本市 2026 年 11 月 26 日至 12 月 6 日及 2025 年同期道路指数。滁州、马鞍山、宣城缺少分时指数，按基础车程估算。");
             notes.add("地铁按历史班距的一半估算候车。高峰班距缩短时，地铁方案可能更快。拥挤排队、临时加班车与景区管制尚未建模。");
             notes.add("公交按同线路、同方向、同站点、同小时匹配至少 3 个工作日、周末或同名节日的观测。假期缺样时借用周末路况，地铁用平峰班距。");
             notes.add("地面步行按 OSM 路网计算。站内通道和接路距离为估算，未计信号灯等待。首尾接驳不足 50 米忽略，换乘时间照计。");
@@ -51,7 +51,9 @@ class TransitService {
             return new Result("forecast",when,start,end,options,List.copyOf(notes));
         }
         List<Candidate> candidates;
-        if (amap.configured()) {
+        boolean onlineRoutes = amap.configured() && !start.startsWith("wgs:") && !end.startsWith("wgs:")
+                && !local.crossCityIfKnown(start, end);
+        if (onlineRoutes) {
             candidates=cityRoutes(start,end,notes);
         } else {
             candidates=local.routes(start,end,maxWalk,observed,null,notes,preference);
@@ -84,7 +86,7 @@ class TransitService {
             else notes.add("部分公交缺少可匹配的到站预报，候车采用估算。");
             return true;
         },notes,"公交到站查询失败，相关路线使用估算候车。"));
-        if (traffic && amap.configured()) for (Leg l : busLegs) jobs.add(fetch(() -> {
+        if (traffic && onlineRoutes) for (Leg l : busLegs) jobs.add(fetch(() -> {
             Road road=feeds.road(l);
             if (road!=null) {
                 roads.put(l,road);
@@ -94,13 +96,13 @@ class TransitService {
         },notes,"实时路况不可用，相关路段沿用路线耗时。"));
         CompletableFuture.allOf(jobs.toArray(CompletableFuture[]::new)).join();
         if(!keys.isEmpty() && arrivals.isEmpty()) notes.add("本次未取得可用的实时公交班次。公交候车按参考班次或班距估算。");
-        if (!traffic || !amap.configured()) notes.add("独立道路路速未启用。");
+        if (!traffic || !onlineRoutes) notes.add("独立道路路速未启用。");
         notes.add("未取得实时班次时，部分跨市公交参考历史班距或时刻表，枢纽线路优先参考公开发车表或班距，其余公交默认候车 6 分钟，地铁默认 3 分钟。");
         // Start from response-time rather than an already elapsed upstream-fetch instant.
         Instant now=clock.instant();
-        var options=Planner.rank(candidates,now,arrivals,roads,maxWalk,preference,null,now,!amap.configured());
+        var options=Planner.rank(candidates,now,arrivals,roads,maxWalk,preference,null,now,!onlineRoutes);
         if (options.isEmpty()) notes.add("请检查运营时段、步行上限和点位是否接近已覆盖道路。");
-        return new Result("live",now,start,end,options,List.copyOf(notes),amap.configured()?"GCJ02":"WGS84");
+        return new Result("live",now,start,end,options,List.copyOf(notes),onlineRoutes?"GCJ02":"WGS84");
     }
 
     private List<Candidate> cityRoutes(String start,String end,Set<String> notes) {

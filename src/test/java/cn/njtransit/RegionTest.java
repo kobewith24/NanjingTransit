@@ -14,7 +14,7 @@ class RegionTest {
         var mapper=new ObjectMapper();
         var net=new LocalNetwork(mapper);
         var forecast=new Forecast(new History(mapper,dir.resolve("samples").toString()));
-        Instant when=LocalDateTime.of(2026,12,3,15,44).atZone(Planner.ZONE).toInstant();
+        Instant when=LocalDateTime.of(2026,12,8,15,44).atZone(Planner.ZONE).toInstant();
         for(Forecast model:new Forecast[]{null,forecast}){
             var candidates=net.routes("wgs:119.36677,32.39417","总统府",5000,when,model);
             var options=Planner.rank(candidates,when,java.util.Map.of(),java.util.Map.of(),5000,"fast",model,when);
@@ -27,6 +27,27 @@ class RegionTest {
             assertTrue(best.seconds()<190*60 && best.walkMeters()<=5000);
             assertTrue(best.steps().stream().anyMatch(s->s.portals().stream().anyMatch(p->p.action().equals("枢纽内换乘"))));
         }
+    }
+    @Test void ticketCalendarAndBufferUseTheBoardingDate() {
+        var service = Coaches.routes.get("扬州西—南京南（购票）");
+        var ready = LocalDateTime.of(2026,12,8,16,10).atZone(Planner.ZONE).toInstant();
+        assertEquals(600, service.next(ready).seconds());
+        assertEquals(3600, service.next(ready.plusNanos(1)).seconds());
+        assertEquals(-1, service.next(ready.plus(Duration.ofDays(5))).seconds());
+        var step = new Step(Mode.BUS, service.line(), service.start(), service.end(), service.end(), 1000,
+                ready.plusSeconds(600), ready.plusSeconds(6600), 600, "", "", List.of(), false, List.of());
+        assertEquals(0, step.coachConnection().spareSeconds());
+        assertEquals("17:10", step.coachConnection().followingDeparture());
+    }
+
+    @Test void ningmaExpressUsesWeekdayDirectionAndIntermediateStopOffset() {
+        var t = LocalDateTime.of(2026,12,8,7,8).atZone(Planner.ZONE).toInstant();
+        assertEquals(60, NingmaExpress.waitSeconds("西善桥", t, "0600"));
+        assertEquals(6720, NingmaExpress.waitSeconds("马鞍山·太白", t, "0600"));
+        assertEquals(6720, NingmaExpress.waitSeconds("西善桥", t.plus(Duration.ofDays(4)), "0600"));
+        var at = LocalDateTime.of(2026,12,8,16,8).atZone(Planner.ZONE).toInstant();
+        assertEquals(120, NingmaExpress.waitSeconds("西善桥", at, "0610"));
+        assertEquals(-1, NingmaExpress.waitSeconds("西善桥", at, "0600"));
     }
     @Test void catchableDepartureAndLastService() {
         var trip=Coaches.routes.get("扬州西—南京南（购票）");

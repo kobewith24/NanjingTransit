@@ -52,14 +52,16 @@ class LocalNetwork {
                         trace(ids,tracks)));
             }
         }
+        var regularServices = lines.stream().filter(line -> line.name.equals("地铁S2号线")).toList();
+        for (var line : regularServices) lines.add(expressService(line));
+
         var terminals=new HashMap<String,Integer>();
         for(var trip:Coaches.routes.values()){
             var points=trip.path().stream().map(p->new Point(p[0],p[1])).toList();
             int a=terminals.computeIfAbsent(trip.start(),n->terminal(n,points.getFirst()));
             int b=terminals.computeIfAbsent(trip.end(),n->terminal(n,points.getLast()));
             var path=new Trace(points,new int[]{0,points.size()-1},new int[2]);
-            lines.add(new Line(trip.line(),trip.end(),Mode.BUS,trip.times().getFirst().replace(":",""),
-                    trip.times().getLast().replace(":",""),new int[]{a,b},new int[]{trip.meters()},
+            lines.add(new Line(trip.line(),trip.end(),Mode.BUS,"","",new int[]{a,b},new int[]{trip.meters()},
                     new int[]{trip.minutes()*60},path));
         }
         places.put("扬州市图书馆",new Point(119.36677,32.39417));
@@ -85,6 +87,36 @@ class LocalNetwork {
             }
         }
     }
+    private Line expressService(Line regular) {
+        int count = NingmaExpress.STOPS.size();
+        int[] ids = new int[count], distances = new int[count - 1], times = new int[count - 1];
+        int[] offsets = new int[count], gaps = new int[count];
+        int matched = 0, distance = 0, seconds = 0;
+        for (int i = 0; i < regular.ids.length; i++) {
+            if (i > 0) {
+                distance += regular.distances[i - 1];
+                seconds += regular.times[i - 1];
+            }
+            if (!NingmaExpress.STOPS.contains(stops.get(regular.ids[i]).name)) {
+                seconds -= 32; // Same dwell allowance used to build the base S2 network.
+                continue;
+            }
+            if (matched > 0) {
+                distances[matched - 1] = distance;
+                times[matched - 1] = seconds;
+            }
+            ids[matched] = regular.ids[i];
+            offsets[matched] = regular.trace.offset[i];
+            gaps[matched] = regular.trace.gaps[i];
+            matched++;
+            distance = 0;
+            seconds = 0;
+        }
+        if (matched != count) throw new IllegalStateException("S2 express stops do not match base network");
+        return new Line(NingmaExpress.LINE, regular.terminal, Mode.METRO, "0600", "2200",
+                ids, distances, times, new Trace(regular.trace.points, offsets, gaps));
+    }
+
     private final Set<Integer> coachStops=new HashSet<>();
     private int terminal(String name,Point p){
         int id=stops.size();
@@ -140,6 +172,15 @@ class LocalNetwork {
                 .sorted(Comparator.comparingInt(String::length).thenComparing(String::compareTo))
                 .limit(15).toList();
     }
+    boolean crossCityIfKnown(String origin, String destination) {
+        try {
+            return !Region.require(resolve(origin).point, false)
+                    .equals(Region.require(resolve(destination).point, false));
+        } catch (IllegalArgumentException unknown) {
+            return false;
+        }
+    }
+
     private Stop resolve(String name) {
         if(name.endsWith("附近") && !places.containsKey(name))name=name.substring(0,name.length()-2);
         if(name.equals("南京城墙景区售票处"))name+="（玄武门）";
@@ -236,6 +277,7 @@ class LocalNetwork {
                            Forecast forecast,Set<String> notes,String preference) {
         var a=resolve(origin);var b=resolve(destination);
         boolean regional=!Region.require(a.point,false).equals(Region.require(b.point,false));
+        if (regional) Coaches.calendar.addNote(notes, departure);
         int rounds=regional?9:FootGraph.distance(a.point,b.point)>20000?6:4;
         if(a.point.equals(b.point)) throw new IllegalArgumentException("起点和终点重合");
         var result=new ArrayList<Candidate>();
@@ -321,6 +363,8 @@ class LocalNetwork {
                     if(i+1==line.ids.length || here==null || sameService(here,line)) continue;
                     int wait=forecast!=null && line.mode==Mode.METRO
                             ? forecast.metroWait(line.name,departure.plusSeconds(here.seconds)) : defaultWait;
+                    if (line.name.equals(NingmaExpress.LINE))
+                        wait = NingmaExpress.waitSeconds(line.terminal, departure.plusSeconds(here.seconds), shifted(first, offset));
                     if(line.mode==Mode.BUS)wait=BorderBus.estimate(line.name,line.terminal,departure.plusSeconds(here.seconds),wait,shifted(first,offset)).seconds();
                     if(wait<0)continue;
                     int proposed=here.seconds+wait;

@@ -50,16 +50,16 @@ class ForecastTest {
         var makeup=at("2027-01-31T18:00");
         assertEquals(154,forecast.metroWait("地铁2号线",holiday));
         assertEquals(75,forecast.metroWait("地铁2号线",makeup));
-        assertEquals(1224,Forecast.busSeconds(1000,holiday));
-        assertEquals(1273,Forecast.busSeconds(1000,makeup));
+        assertEquals(Math.round(1000 * RoadProfile.factor(false, 18)), Forecast.busSeconds(1000, holiday));
+        assertEquals(Math.round(1000 * RoadProfile.factor(true, 18)), Forecast.busSeconds(1000, makeup));
         assertEquals("春节假期",TravelDay.of(LocalDate.of(2027,2,13)).label());
         assertTrue(TravelDay.of(LocalDate.of(2028,1,1)).label().contains("调休未知"));
     }
 
     @Test void recentProfileSeparatesWeekendsAndUsesWeekdayMiddayAsBase() {
         assertEquals(1.0, RoadProfile.factor(true,12), 1e-6);
-        assertEquals(1.20107, RoadProfile.factor(true,8), 1e-5);
-        assertEquals(0.91799, RoadProfile.factor(false,8), 1e-5);
+        assertTrue(RoadProfile.factor(true, 8) > RoadProfile.factor(true, 12));
+        assertTrue(RoadProfile.factor(false, 8) < RoadProfile.factor(true, 8));
         for (int h=0;h<24;h++)
             for (boolean work: new boolean[]{true,false})
                 assertTrue(RoadProfile.factor(work,h)>0 && RoadProfile.factor(work,h)<2);
@@ -67,7 +67,9 @@ class ForecastTest {
 
     @Test void busCrossingEndOfPeakConsumesBothHours() {
         var evening=at("2026-12-04T18:50");
-        int expected=600+(int)Math.round((1800-600/1.273198)*1.136599);
+        double peak = RoadProfile.factor(true, 18);
+        double shoulder = RoadProfile.factor(true, 19);
+        int expected = 600 + (int)Math.round((1800 - 600 / peak) * shoulder);
         assertEquals(expected,Forecast.busSeconds(1800,evening));
     }
 

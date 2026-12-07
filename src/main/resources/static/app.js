@@ -30,7 +30,7 @@ function optionsChanged() {
     form.elements.departure.value=tomorrow.toISOString().slice(0,10)+'T08:00';
   }
   select('availability').textContent=predictive ? '按日期和时段估算，预测精度尚未实测。' :
-    cityRouting ? '使用当前公交预报和高德候选路线。' : '查询当前公交预报。跨市购票班车按参考时刻表估算。';
+    cityRouting ? '使用当前公交预报和高德候选路线。' : '查询当前公交预报和对应乘车日的客运班表。';
 }
 const tabs=select('route-tabs');
 const cards=select('cards');
@@ -111,12 +111,14 @@ function renderRoutes(data,previous){
   select('to-detail').hidden=tabs.hidden=false;
   data.routes.forEach((route,index)=>{
     const tab=element('button');
-    tab.append(element('span','方案 '+(index+1)),element('b',minutes(route)+' 分'));
-    if(route.steps.some(s=>s.line.endsWith('（购票）')))tab.append(element('i','票','fare-tag'));
-    tab.title=route.steps.filter(s=>s.mode!=='WALK').map(s=>s.line).join(' → ') || '步行';
-    tab.setAttribute('aria-label','方案 '+(index+1)+'，约 '+minutes(route)+' 分钟，'+tab.title);
+    const hasTicket = route.steps.some(step => step.coachConnection);
+    const arrival = time(data.mode === 'forecast'
+      ? Math.round(Date.parse(route.arrival) / 60000) * 60000 : route.arrival);
+    const changes = route.transfers ? '换乘' + route.transfers + '次' : '直达';
+    const label = route.steps.every(step => step.mode === 'WALK') ? '步行' : changes;
+    tab.append(element('b', arrival + ' 到'), element('small', label + (hasTicket ? ' · 购票' : '')));
+    tab.setAttribute('aria-label','方案 '+(index+1)+'，'+arrival+' 到达，约 '+minutes(route)+' 分钟，'+label+(hasTicket?'，需购票':''));
     tab.type='button';
-    tab.removeAttribute('title');
     tab.setAttribute('aria-controls','itinerary');
     function preview(pin){
       if(tab.getAttribute('aria-pressed')!=='true')activate(index);
@@ -171,6 +173,9 @@ function showRoute(route, index, {crs,mode},focusWalk) {
   }
   const transfer=route.transfers?'换乘 '+route.transfers+' 次':steps.some(s=>s.mode!=='WALK')?'无需换乘':'全程步行';
   summary.append(modes,element('p',transfer+(route.walkMeters?'　·　步行 '+distance(route.walkMeters):''),'meta'));
+  if (steps.some(step => step.rideSource.includes('首末班待核实'))) {
+    summary.append(element('p', '部分公交首末班待核实，早晚出行请确认运营时间。', 'meta'));
+  }
   const totals={WALK:0,COACH:0,BUS:0,METRO:0,wait:0,change:0};
   for(const s of route.steps){
     totals.wait+=s.waitSeconds;
@@ -210,8 +215,8 @@ function showRoute(route, index, {crs,mode},focusWalk) {
       }
     }
     if(step.direction)heading.append(element('span','往 '+step.direction));
-    if(crs==='WGS84' && step.mode==='METRO' && step.shape.length>1)
-      heading.append(element('span',(step.shape.length-1)+' 站'));
+    if(crs==='WGS84' && step.metroStopCount)
+      heading.append(element('span',step.metroStopCount+' 站'));
     row.style.setProperty('--leg',routeLayer.colour(step));
     row.append(heading);
     const from=endpoint(step.from,i===0?'origin':null,step.mode);
@@ -236,6 +241,20 @@ function showRoute(route, index, {crs,mode},focusWalk) {
       row.append(element('small',interval+' 乘车　·　候车约 '+(step.waitSeconds/60).toFixed(1)+' 分钟'),
         element('small',step.waitSource+' · '+step.rideSource));
     }
+    const connection = step.coachConnection;
+    if (connection) {
+      const spare = Math.floor(connection.spareSeconds / 60);
+      const following = connection.followingDeparture
+        ? '同方向下一班 ' + connection.followingDeparture : '当日表中最后一班';
+      const hint = element('p', '预留进站 10 分钟后余 ' + spare + ' 分钟 · ' + following, 'coach-margin');
+      if (spare < 5) hint.classList.add('tight');
+      const source = element('a', connection.referenceOnly ? '查看机场参考表' : '核对当日车票');
+      source.href = connection.source;
+      source.target = '_blank';
+      source.rel = 'noopener noreferrer';
+      hint.append('　', source);
+      row.append(hint);
+    }
     list.append(row);
   }
   card.append(summary,detailBar,list); return card;
@@ -251,7 +270,7 @@ async function plan(refresh=false) {
   }
   try {
     const params = new URLSearchParams(new FormData(form));
-    const cityLive=cityRouting && form.elements.mode.value==='live';
+    const cityLive=cityRouting && form.elements.mode.value==='live' && mapPicker.cityOf('origin')===mapPicker.cityOf('destination');
     for(const k of ['origin','destination']) params.set(k,mapPicker.value(k,cityLive));
     const response = await fetch('/api/routes?'+params,{signal:request.signal});
     const data = await response.json();
@@ -282,7 +301,14 @@ async function plan(refresh=false) {
     renderRoutes(data,previous);
     if(keepSide&&chosen===previous){showSide(true);pane.scrollTop=offset}
     select('evidence').hidden=false;
-    if(data.routes.length)select('status').textContent='悬停路线查看，点击固定。标“票”需另购票。';
+    const calendarGap = data.notes.find(note => note.includes('暂缺城际客运售票班表'));
+    if (calendarGap && !data.notes.some(note => note.includes('可达站点'))) {
+      select('status').textContent = data.routes.length
+        ? '该日缺少城际售票班表，已比较其余可用方案。'
+        : '该日缺少城际售票班表，当前条件下也未找到其他接驳。';
+    } else if (data.routes.length) {
+      select('status').textContent = '悬停查看路线，点击固定方案。';
+    }
     for(const note of data.notes) select('notes').append(element('li',note));
   } catch(e) {
     if(request.signal.aborted)return;

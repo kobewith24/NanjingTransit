@@ -21,7 +21,7 @@ class Api {
     java.util.List<String> suggest(@RequestParam String q) {return network.suggest(q);}
 
     @GetMapping("/status")
-    Map<String,Object> status() { return Map.of("status","UP","cityRoutingConfigured",amap.configured(),"city","南京"); }
+    Map<String,Object> status() { return Map.of("status","UP","version","v1.1","cityRoutingConfigured",amap.configured(),"city","南京"); }
 
     @GetMapping("/routes")
     ResponseEntity<Model.Result> routes(@RequestParam(defaultValue="明故宫") String origin,

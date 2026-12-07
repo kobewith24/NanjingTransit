@@ -358,6 +358,10 @@ const mapPicker = (() => {
       choose(fields.origin.value && !fields.destination.value?'destination':'origin');
     },
     picked:k=>!!picks[k],
+    cityOf(k) {
+      return picks[k] ? regionMap.city(picks[k].wgs)
+        : fields[k].value.match(/^(南京|扬州|镇江|常州|滁州|马鞍山|宣城)/)?.[1] || '南京';
+    },
     value(k,cityLive){
       const pick=picks[k];
       if(!pick)return fields[k].value.trim();

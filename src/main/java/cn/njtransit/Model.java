@@ -36,7 +36,28 @@ final class Model {
     record BusKey(String station, String line, String direction) {}
     record Road(int seconds, String source) {}
     record Step(Mode mode, String line, String from, String to, String direction, int meters,
-                Instant board, Instant end, int waitSeconds, String waitSource, String rideSource, List<Point> shape, boolean schematic, List<Portal> portals) {}
+                Instant board, Instant end, int waitSeconds, String waitSource, String rideSource, List<Point> shape, boolean schematic, List<Portal> portals) {
+        @com.fasterxml.jackson.annotation.JsonProperty("metroStopCount")
+        public Integer metroStopCount() {
+            if (mode != Mode.METRO) return null;
+            if (line.equals(NingmaExpress.LINE))
+                return Math.abs(NingmaExpress.STOPS.indexOf(to) - NingmaExpress.STOPS.indexOf(from));
+            return shape.size() > 1 ? shape.size() - 1 : null;
+        }
+
+        @com.fasterxml.jackson.annotation.JsonProperty("coachConnection")
+        public CoachConnection coachConnection() {
+            var service = Coaches.routes.get(line);
+            if (service == null) return null;
+            var local = board.atZone(Planner.ZONE);
+            var next = service.departures(local.toLocalDate()).stream()
+                    .map(CoachCalendar.Trip::time).filter(t -> t.isAfter(local.toLocalTime()))
+                    .findFirst().map(java.time.LocalTime::toString).orElse(null);
+            return new CoachConnection(Math.max(0, waitSeconds - Coaches.ENTRY_SECONDS),
+                    next, service.airportTable(), service.source());
+        }
+    }
+    record CoachConnection(int spareSeconds, String followingDeparture, boolean referenceOnly, String source) {}
     record Option(int seconds, int walkMeters, int transfers, Instant arrival, List<Step> steps) {}
     record Result(String mode, Instant asOf, String origin, String destination,
                   List<Option> routes, List<String> notes, String crs) {
