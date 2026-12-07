@@ -285,6 +285,7 @@ class LocalNetwork {
         if(direct!=null)result.add(new Candidate(List.of(direct)));
         var access=new ArrayList<WalkLink>();
         var exit=new ArrayList<WalkLink>();
+        var unconfirmed = new ArrayList<Candidate>();
         int previous=-1;
         for(int radius:new int[]{1365,2600,5000}){
             if(previous>=maxWalk || previous>0 && !result.isEmpty())break;
@@ -302,7 +303,11 @@ class LocalNetwork {
             if(regional)scan(access,exit,null,0,maxWalk,result,departure,forecast,Math.min(rounds,6),false);
             if(preference.equals("walk"))scan(access,exit,null,86400,maxWalk,result,departure,forecast,rounds,regional);
             scan(access,exit,null,3,maxWalk,result,departure,forecast,rounds,regional);
+            // Candidate discovery for real-time arrivals cannot displace timetable-backed paths.
+            if (forecast == null && Planner.night(departure))
+                scan(access,exit,null,0,maxWalk,unconfirmed,departure,null,rounds,regional,true);
         }
+        result.addAll(unconfirmed);
         if(result.isEmpty()){
             if(access.isEmpty() || exit.isEmpty()){
                 String side=access.isEmpty()?(exit.isEmpty()?"起点和终点":"起点"):"终点";
@@ -319,6 +324,9 @@ class LocalNetwork {
         if (next[i]==null || score(value,penalty)<score(next[i],penalty)) next[i]=value;
     }
     private void scan(List<WalkLink> access,List<WalkLink> exit,Mode only,int penalty,int limit,List<Candidate> out,java.time.Instant departure,Forecast forecast,int rounds,boolean includeCoaches) {
+        scan(access,exit,only,penalty,limit,out,departure,forecast,rounds,includeCoaches,false);
+    }
+    private void scan(List<WalkLink> access,List<WalkLink> exit,Mode only,int penalty,int limit,List<Candidate> out,java.time.Instant departure,Forecast forecast,int rounds,boolean includeCoaches,boolean probe) {
         var serviceDate = departure.atZone(Planner.ZONE).toLocalDate();
         Label[] ready=new Label[stops.size()];
         for(var n:access) {
@@ -333,13 +341,9 @@ class LocalNetwork {
                 for(int id:line.ids) if(ready[id]!=null){reachable=true;break;}
                 if(!reachable)continue;
                 var notices = ServiceNotices.on(line.name, serviceDate);
-                if (notices.stream().anyMatch(ServiceNotices.Notice::wholeLine)) continue;
                 var schedule = HubTime.on(line.name,line.terminal,serviceDate);
-                if (schedule != null && schedule.waitSeconds() < 0) continue;
-                boolean window = schedule != null && !schedule.first().isBlank();
-                String first=window?schedule.first():line.first,lastTime=window?schedule.last():line.last;
-                if(line.mode==Mode.BUS && (first.isBlank() || lastTime.isBlank())
-                        && (line.name.contains("夜间") || line.name.contains("高峰")))continue;
+                var ridingNotices = notices;
+                String boardFirst="",boardLast="";
                 String city=Region.operator(line.name).name();
                 Label boarding=null;
                 HubTime.Run boardedRun=null;
@@ -349,10 +353,8 @@ class LocalNetwork {
                 for(int i=0;i<line.ids.length;i++) {
                     int id=line.ids[i];
                     if(i>0) offset+=line.times[i-1];
-                    if (!notices.isEmpty() && notices.stream().anyMatch(n -> n.affects(stops.get(id).name))) {
-                        boarding = null; // The old path through this stop is no longer usable.
-                        continue;
-                    }
+                    if (boarding != null && ridingNotices.stream().anyMatch(n -> n.affects(stops.get(id).name)))
+                        boarding = null;
                     if(boarding!=null) {
                         running+=line.times[i-1]; meters+=line.distances[i-1];
                         int ride=boardedRun==null && line.mode==Mode.BUS && RoadProfile.available(city) && !coach && !line.name.equals("扬州·仪征99路")
@@ -363,7 +365,7 @@ class LocalNetwork {
                         if(reached[id]==null || seconds+(long)penalty*boarding.walked<score(reached[id],penalty)) {
                             var leg=new Leg(line.mode,line.name,stops.get(line.ids[boardIndex]).name,stops.get(id).name,
                                     line.terminal,running,meters,defaultWait,
-                                    shifted(first,startOffset),shifted(lastTime,startOffset),
+                                    boardFirst,boardLast,
                                     line.trace.points.subList(line.trace.offset[boardIndex],line.trace.offset[i]+1),
                                     line.trace.gaps[i]!=line.trace.gaps[boardIndex],List.of(),startOffset);
                             reached[id]=new Label(boarding,leg,seconds,boarding.walked);
@@ -373,28 +375,45 @@ class LocalNetwork {
                     if(i+1==line.ids.length || here==null || sameService(here,line)) continue;
                     int wait=forecast!=null && line.mode==Mode.METRO
                             ? forecast.metroWait(line.name,departure.plusSeconds(here.seconds)) : defaultWait;
+                    var readyAt = departure.plusSeconds(here.seconds);
+                    var day = readyAt.atZone(Planner.ZONE).toLocalDate();
+                    var table = day.equals(serviceDate) ? schedule : HubTime.on(line.name,line.terminal,day);
+                    if (line.mode == Mode.BUS && readyAt.atZone(Planner.ZONE).getHour() < 6 && !coach) {
+                        var operating = HubTime.serviceDay(line.name,line.terminal,readyAt,offset,city,day,table);
+                        day = operating.date();
+                        table = operating.table();
+                    }
+                    var rules = day.equals(serviceDate) ? notices : ServiceNotices.on(line.name,day);
+                    if (rules.stream().anyMatch(n -> n.wholeLine() || n.affects(stops.get(id).name))) continue;
+                    if (table != null && table.waitSeconds() < 0) continue;
+                    boolean window = table != null && !table.first().isEmpty();
+                    String first = shifted(window?table.first():line.first,offset);
+                    String last = shifted(window?table.last():line.last,offset);
                     if (line.name.equals(NingmaExpress.LINE))
-                        wait = NingmaExpress.waitSeconds(line.terminal, departure.plusSeconds(here.seconds), shifted(first, offset));
+                        wait = NingmaExpress.waitSeconds(line.terminal, readyAt, first);
                     HubTime.Run nextRun = null;
                     if (line.mode==Mode.BUS) {
-                        var readyAt = departure.plusSeconds(here.seconds);
-                        var day = readyAt.atZone(Planner.ZONE).toLocalDate();
-                        var table = day.equals(serviceDate) ? schedule : HubTime.on(line.name,line.terminal,day);
                         if (table != null && table.times().length > 0) {
                             nextRun = table.nextRun(readyAt,offset,city,day);
                             if (nextRun==null) continue;
                             wait = Math.toIntExact(nextRun.at(offset).getEpochSecond()-readyAt.getEpochSecond());
                         } else {
-                            wait=BorderBus.estimate(line.name,line.terminal,readyAt,wait,shifted(first,offset)).seconds();
+                            wait=BorderBus.estimate(line.name,line.terminal,readyAt,wait,first,table).seconds();
                         }
                     }
                     if(wait<0)continue;
                     int proposed=here.seconds+wait;
                     if(boarding!=null && proposed+(long)penalty*here.walked >= arrivalSeconds+(long)penalty*boarding.walked)
                         continue;
-                    if(nextRun==null && !Planner.inService(departure.plusSeconds(proposed),shifted(first,offset),shifted(lastTime,offset)))
-                        continue;
+                    boolean incomplete = first.isEmpty() || last.isEmpty();
+                    boolean canProbe = probe && line.mode==Mode.BUS && incomplete && proposed < 3*3600;
+                    if (table!=null && !new HubTime.ServiceDay(day,table).withinWindow(departure.plusSeconds(proposed),offset)) continue;
+                    if (!coach && nextRun==null && !canProbe && (!Planner.inService(departure.plusSeconds(proposed),first,last)
+                            || incomplete && (line.name.contains("夜间") || line.name.contains("高峰")))) continue;
                     boarding=here;
+                    boardFirst=first;
+                    boardLast=last;
+                    ridingNotices=rules;
                     boardedRun=nextRun;
                     boardSeconds=proposed;
                     boardIndex=i;

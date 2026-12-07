@@ -81,6 +81,14 @@ times = '0630,0720,0820,0920,1020,1120,1250,1350,1500,1610,1720,1830'
 for terminal, mask, day, source in [('扬州·新北门桥','all','2026-08-24','54334'),('镇江·焦山风景区','123467','2026-08-22','67348')]:
     records[LINE,terminal] = ((), [('0101','1231',mask,'times',times)], day, 'https://www.modiauto.com.cn/cx/bus_'+source+'.html')
 
+for terminal, first in [('高铁客运枢纽','0650'), ('临泽新客运站','0700')]:
+    records['扬州·高邮20路',terminal] = ((), [(*ALL,'window-band',first+'-1710/60-90')],
+                                    '2026-12-07','https://www.gydaolukeyun.com/home/bmfw/index')
+records['扬州·高邮188路','司徒客运站'] = ((), [(*ALL,'times','0900,1030,1530')],
+                                    '2026-08-24','https://www.modiauto.com.cn/cx/bus_103944.html')
+records['扬州·高邮188路','扬州东部客运枢纽'] = ((), [
+    ('1001','0430','all','times','0630,1230,1530'), ('0501','0930','all','times','0600,1230,1530')],
+    '2026-08-24','https://www.modiauto.com.cn/cx/bus_98955.html')
 regular, conditional = [], []
 for (line, terminal), (_, rules, stamp, source) in sorted(records.items()):
     if len(rules) == 1 and rules[0][:3] == ALL:

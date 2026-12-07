@@ -91,14 +91,19 @@ final class Planner {
             if(transit && (index==0 || index==c.legs().size()-1) && leg.shortAccess())continue;
             Instant board = cursor;
             HubTime.Run scheduled = null;
+            HubTime service = null;
+            HubTime.ServiceDay operating = null;
             if (leg.mode() == Mode.BUS) {
                 var date = cursor.atZone(ZONE).toLocalDate();
-                if (ServiceNotices.blocksBoarding(leg.line(),leg.from(),leg.to(),date)) return null;
-                var schedule = HubTime.on(leg.line(), leg.direction(), date);
-                if (schedule != null && schedule.waitSeconds() < 0) return null;
-                if (leg.offsetSeconds() >= 0 && schedule != null && schedule.times().length > 0
+                String city = Region.operator(leg.line()).name();
+                operating = HubTime.serviceDay(leg.line(),leg.direction(),cursor,leg.offsetSeconds(),city,
+                        date,HubTime.on(leg.line(),leg.direction(),date));
+                service = operating.table();
+                if (ServiceNotices.blocksBoarding(leg.line(),leg.from(),leg.to(),operating.date())) return null;
+                if (service != null && service.waitSeconds() < 0) return null;
+                if (leg.offsetSeconds() >= 0 && service != null && service.times().length > 0
                         && (forecast != null || arrivals.getOrDefault(new BusKey(leg.from(),leg.line(),leg.direction()),List.of()).isEmpty())) {
-                    scheduled = schedule.nextRun(cursor,leg.offsetSeconds(),Region.operator(leg.line()).name(),date);
+                    scheduled = service.nextRun(cursor,leg.offsetSeconds(),city,operating.date());
                     if (scheduled == null) return null;
                 }
             }
@@ -128,7 +133,7 @@ final class Planner {
                 ride = RoadProfile.available(scheduled.city()) ? "按同一班车始发时刻和沿途分时路况估算" : "按同一班车始发时刻和基础车程估算";
             } else if (forecast!=null) {
                 boardings++;
-                var predicted=forecast.estimate(leg,cursor,cutoff);
+                var predicted=forecast.estimate(leg,cursor,cutoff,service);
                 if(predicted.waitSeconds()<0)return null;
                 wait=predicted.waitSource(); ride=predicted.rideSource();
                 board=cursor.plusSeconds(predicted.waitSeconds()); duration=predicted.rideSeconds();
@@ -143,12 +148,13 @@ final class Planner {
                     if (board == null) return null;
                     wait = "到站预报";
                 } else {
-                    var service=BorderBus.estimate(leg.line(),leg.direction(),cursor,leg.waitEstimate(),leg.first());
-                    if(service.seconds()<0)return null;
-                    board=cursor.plusSeconds(service.seconds());
-                    wait=service.note();
+                    var estimate=BorderBus.estimate(leg.line(),leg.direction(),cursor,leg.waitEstimate(),leg.first(),service);
+                    if(estimate.seconds()<0)return null;
+                    board=cursor.plusSeconds(estimate.seconds());
+                    wait=estimate.note();
                 }
-                if (!inService(board, leg.first(), leg.last())) return null;
+                boolean knownWindow = validClock(leg.first()) && validClock(leg.last());
+                if ((knownWindow || feed == null || feed.isEmpty()) && !inService(board, leg.first(), leg.last())) return null;
                 Road traffic = roads.get(leg);
                 if (traffic != null) { duration = traffic.seconds(); ride = traffic.source(); }
                 else if(localRoad && leg.mode()==Mode.BUS && !leg.line().equals("扬州·仪征99路")){
@@ -162,6 +168,7 @@ final class Planner {
             if(leg.mode()==Mode.BUS && !Coaches.paid(leg.line()) && (leg.first().isBlank() || leg.last().isBlank())
                     && !wait.equals("到站预报"))ride+=" · 首末班待核实";
             if(leg.line().equals("扬州·仪征99路") && duration==leg.seconds())ride="参考 2025 年单次乘车记录 · 分段和反向估算";
+            if (operating != null && !operating.withinWindow(board,leg.offsetSeconds())) return null;
             Instant end = board.plusSeconds(duration);
             steps.add(new Step(leg.mode(), leg.line(), leg.from(), leg.to(), leg.direction(), leg.meters(),
                     board, end, Math.toIntExact(Duration.between(cursor, board).toSeconds()), wait, ride, leg.shape(), leg.schematic(),leg.portals()));
@@ -173,14 +180,22 @@ final class Planner {
 
     private static final java.util.regex.Pattern HHMM=java.util.regex.Pattern.compile("[0-2][0-9]:?[0-5][0-9]");
     static boolean inService(Instant at, String first, String last) {
-        if (first == null || last == null || !HHMM.matcher(first).matches() ||
-                !HHMM.matcher(last).matches()) return true;
-        int a = minute(first), b = minute(last);
         LocalTime t = at.atZone(ZONE).toLocalTime();
         int m = t.getHour()*60 + t.getMinute();
-        if (a == b) return true;
+        boolean hasFirst = validClock(first), hasLast = validClock(last);
+        if (!hasFirst || !hasLast)
+            return !night(at) && (!hasFirst || m >= minute(first)) && (!hasLast || m <= minute(last));
+        int a = minute(first), b = minute(last);
+        if (a == b) return m == a % 1440;
         if (b >= 1440) return m >= a || m <= b-1440;
         return a < b ? m >= a && m <= b : m >= a || m <= b;
+    }
+    static boolean validClock(String value) {
+        return value != null && HHMM.matcher(value).matches();
+    }
+    static boolean night(Instant at) {
+        int hour = at.atZone(ZONE).getHour();
+        return hour >= 21 || hour < 6;
     }
     private static int minute(String value) {
         int n = Integer.parseInt(value.replace(":",""));

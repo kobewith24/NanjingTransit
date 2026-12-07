@@ -113,6 +113,43 @@ record HubTime(String first,String last,int[] times,int waitSeconds,String sourc
         }
     }
 
+    record ServiceDay(LocalDate date, HubTime table) {
+        boolean withinWindow(Instant board,int offset) {
+            if (offset < 0 || table == null || table.first.isEmpty() || table.times.length > 0) return true;
+            var midnight=date.atStartOfDay(Planner.ZONE).toInstant();
+            int firstMinute=minutes(table.first), lastMinute=minutes(table.last);
+            if (lastMinute<firstMinute) lastMinute+=1440;
+            var start=midnight.plusSeconds(60L*(firstMinute+offset/60));
+            var end=midnight.plusSeconds(60L*lastMinute+offset+59);
+            return !board.isBefore(start) && !board.isAfter(end);
+        }
+    }
+    static ServiceDay serviceDay(String line,String terminal,Instant ready,int offset,String city,
+                                 LocalDate date,HubTime today) {
+        // After midnight a bus can still be working the previous service day's run.
+        if (offset >= 0 && ready.atZone(Planner.ZONE).getHour() < 6) {
+            var yesterday = date.minusDays(1);
+            var prior = on(line,terminal,yesterday);
+            if (prior != null && !prior.first.isEmpty() && prior.waitSeconds >= 0) {
+                var midnight = yesterday.atStartOfDay(Planner.ZONE).toInstant();
+                int firstMinute = minutes(prior.first), lastMinute = minutes(prior.last);
+                if (lastMinute < firstMinute) lastMinute += 1440;
+                var lastOrigin = midnight.plusSeconds(60L*lastMinute);
+                var end = prior.times.length==0 ? lastOrigin.plusSeconds(offset+59)
+                        : new Run(lastOrigin,city,prior.source).at(offset);
+                var begin = midnight.plusSeconds(60L*firstMinute);
+                if (!ready.isBefore(begin) && !ready.isAfter(end)) {
+                    if (prior.times.length == 0) return new ServiceDay(yesterday,prior);
+                    var run = prior.nextRun(ready,offset,city,yesterday);
+                    var other = today == null ? null : today.nextRun(ready,offset,city,date);
+                    if (run != null && (other == null || !other.at(offset).isBefore(run.at(offset))))
+                        return new ServiceDay(yesterday,prior);
+                }
+            }
+        }
+        return new ServiceDay(date,today);
+    }
+
     // Evaluate every stop on the same run against the same terminal departure.
     Run nextRun(Instant ready, int offset, String city, LocalDate serviceDate) {
         var midnight = serviceDate.atStartOfDay(Planner.ZONE).toInstant();
@@ -134,10 +171,9 @@ record HubTime(String first,String last,int[] times,int waitSeconds,String sourc
                 int open = minutes(firstAtStop) * 60;
                 int close = open + Math.floorMod(minutes(last) - minutes(first), 1440) * 60;
                 int now = at.toSecondOfDay();
-                if (close < 86400) {
-                    if (now > close || (now == close && at.getNano() > 0)) return new BorderBus.Wait(-1, source);
-                    wait = now <= open ? open-now : Math.min(wait, close-now);
-                }
+                if (close >= 86400 && now < open && now <= close-86400) now += 86400;
+                if (now > close || (now == close && at.getNano() > 0)) return new BorderBus.Wait(-1, source);
+                wait = now <= open ? open-now : Math.min(wait, close-now);
             }
             return new BorderBus.Wait(wait, source);
         }

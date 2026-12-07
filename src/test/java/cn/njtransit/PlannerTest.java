@@ -70,6 +70,31 @@ class PlannerTest {
         assertTrue(Planner.inService(midnight,"0630","0030"));
         assertFalse(Planner.inService(midnight,"0630","2330"));
     }
+    @Test void unknownHoursCannotCreateNightBusesButAnObservedBoardingCan() {
+        var night=LocalDateTime.of(2026,12,7,23,0).atZone(Planner.ZONE).toInstant();
+        for (var city : Region.cities) {
+            String line=city.name()+"·测试线路";
+            var leg=new Leg(Mode.BUS,line,"甲","乙","乙",1800,10000,360,"","",List.of());
+            var choices=List.of(new Candidate(List.of(leg)));
+            assertTrue(Planner.rank(choices,night,Map.of(),Map.of(),5000,"fast").isEmpty());
+            var key=new BusKey("甲",line,"乙");
+            assertEquals("到站预报",Planner.rank(choices,night,Map.of(key,List.of(night.plusSeconds(90))),
+                    Map.of(),5000,"fast").getFirst().steps().getFirst().waitSource());
+        }
+        assertFalse(Planner.inService(night,"1700","1700"));
+        assertFalse(Planner.inService(night,"0600",""));
+        assertTrue(Planner.inService(night,"2200","0130"));
+    }
+    @Test void publicNightWindowUsesTheServiceDayThatStartedBeforeMidnight() {
+        var time=LocalDateTime.of(2026,12,8,0,25).atZone(Planner.ZONE);
+        var day=HubTime.serviceDay("Y7路夜间","宜悦街",time.toInstant(),0,"南京",time.toLocalDate(),
+                HubTime.on("Y7路夜间","宜悦街",time.toLocalDate()));
+        assertEquals(time.toLocalDate().minusDays(1),day.date());
+        assertTrue(day.withinWindow(time.toInstant(),0));
+        assertEquals(120,day.table().next(LocalTime.of(3,43),"2250",360).seconds());
+        assertFalse(new HubTime.ServiceDay(time.toLocalDate(),day.table()).withinWindow(time.toInstant(),0));
+        assertFalse(day.withinWindow(time.plusHours(5).toInstant(),0));
+    }
     @Test void feedsIgnoreOtherDirectionsAndStaleSnapshots() throws Exception {
         var data=json.readTree("""
           {"code":0,"data":{"city":"南京","station":"明故宫","updated_at":"2026-12-01 08:30:00","lines":[

@@ -52,6 +52,9 @@ class Forecast {
     }
 
     Timing estimate(Leg leg,Instant ready,Instant cutoff) {
+        return estimate(leg,ready,cutoff,HubTime.on(leg.line(),leg.direction(),ready.atZone(Planner.ZONE).toLocalDate()));
+    }
+    Timing estimate(Leg leg,Instant ready,Instant cutoff,HubTime timetable) {
         var t=ready.atZone(Planner.ZONE);
         var day=TravelDay.of(t.toLocalDate());
         if (leg.mode()==Mode.METRO) {
@@ -71,9 +74,8 @@ class Forecast {
             var h=intervals.get();
             waitSource+=String.format(Locale.ROOT," · 约 %.1f 辆/小时（%d 天/%d 条班距快照）",3600.0/h.seconds(),h.days(),h.snapshots());
         }
-        var timetable = HubTime.on(leg.line(), leg.direction(), t.toLocalDate());
         if (waits.isEmpty() && intervals.isEmpty() || timetable != null && (timetable.times().length > 0 || timetable.waitSeconds() < 0)) {
-            var service=BorderBus.estimate(leg.line(),leg.direction(),ready,wait,leg.first());
+            var service=BorderBus.estimate(leg.line(),leg.direction(),ready,wait,leg.first(),timetable);
             wait=service.seconds();
             if(!service.note().equals("候车估算"))waitSource=service.note();
         }

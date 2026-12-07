@@ -1166,8 +1166,11 @@ Y7路夜间	银城东苑	span	2355-0445	2026-12-07	https://www.modiauto.com.cn/c
 扬州·高邮12路	高铁客运枢纽	window-band	0630-1630/60-90	2026-12-07	https://www.modiauto.com.cn/cx/bus_c321000.html
 扬州·高邮16路	临泽新客运站	band	40-40	2026-12-01	https://www.openstreetmap.org/relation/18084630
 扬州·高邮16路	高铁客运枢纽	band	40-40	2026-12-01	https://www.openstreetmap.org/relation/18084631
+扬州·高邮188路	司徒客运站	times	0900,1030,1530	2026-08-24	https://www.modiauto.com.cn/cx/bus_103944.html
 扬州·高邮18路	智慧大厦	band	20-20	2026-12-01	https://www.openstreetmap.org/relation/18084629
 扬州·高邮18路	高铁客运枢纽	band	20-20	2026-12-01	https://www.openstreetmap.org/relation/18084628
+扬州·高邮20路	临泽新客运站	window-band	0700-1710/60-90	2026-12-07	https://www.gydaolukeyun.com/home/bmfw/index
+扬州·高邮20路	高铁客运枢纽	window-band	0650-1710/60-90	2026-12-07	https://www.gydaolukeyun.com/home/bmfw/index
 扬州·高邮26路	高铁客运枢纽	band	16-24	2026-12-07	https://www.modiauto.com.cn/cx/bus_s186001.html
 扬州·高邮29-1路	高铁客运枢纽	times	0700,0900,1320,1530	2026-12-07	https://www.modiauto.com.cn/cx/bus_s186001.html
 扬州·高邮29路	八桥	band	30-30	2026-12-01	https://www.openstreetmap.org/relation/18084619

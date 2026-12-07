@@ -31,9 +31,10 @@ class TransitService {
             throw new IllegalArgumentException("请输入两个不同的区域内地点，每个最多 80 个字符");
         if (maxWalk<0 || maxWalk>50000 || !Set.of("fast","walk","transfers").contains(preference))
             throw new IllegalArgumentException("步行上限或排序方式无效");
-        if (!Set.of("live","forecast").contains(mode)) throw new IllegalArgumentException("查询模式无效");
+        if (!Set.of("live","forecast","morning").contains(mode)) throw new IllegalArgumentException("查询模式无效");
         var notes=Collections.synchronizedSet(new LinkedHashSet<String>());
         Instant observed=clock.instant();
+        if (mode.equals("morning")) return morning(start,end,maxWalk,preference,departure,observed);
         if(mode.equals("forecast") || !amap.configured())
             notes.add("本地公交以 2025 年站序为底，叠加已核对的 2026 年运营变更、公交班表及分季规则。跨市可换乘公交、轨道及部分购票班车，最多 9 段乘车，不含国铁。跨界公交使用归档城市的路况，低频线路、临时停运及末班衔接请向运营方核实。");
         if (mode.equals("forecast")) {
@@ -103,6 +104,56 @@ class TransitService {
         var options=Planner.rank(candidates,now,arrivals,roads,maxWalk,preference,null,now,!onlineRoutes);
         if (options.isEmpty()) notes.add("请检查运营时段、步行上限和点位是否接近已覆盖道路。");
         return new Result("live",now,start,end,options,List.copyOf(notes),onlineRoutes?"GCJ02":"WGS84");
+    }
+
+    // Compare absolute arrival times across morning departures while keeping time spent at home
+    // outside the journey. All future legs use the local forecast and their own service dates.
+    private Result morning(String start,String end,int maxWalk,String preference,String reference,Instant observed) {
+        ZonedDateTime requested;
+        try { requested=LocalDateTime.parse(reference).atZone(Planner.ZONE); }
+        catch(DateTimeException e){ throw new IllegalArgumentException("请选择查询时刻"); }
+        var date=requested.getHour()<6 ? requested.toLocalDate() : requested.toLocalDate().plusDays(1);
+        var earliest=requested.toInstant().isAfter(observed) ? requested.toInstant() : observed;
+        if (date.atTime(9,0).atZone(Planner.ZONE).toInstant().isBefore(earliest))
+            throw new IllegalArgumentException("该清晨时段已经过去，请重新查询");
+        Result best=null;
+        var compare=Comparator.comparing(Option::arrival).thenComparingInt(Option::transfers);
+        if (preference.equals("walk")) compare=Comparator.comparingInt(Option::walkMeters).thenComparing(compare);
+        if (preference.equals("transfers")) compare=Comparator.comparingInt(Option::transfers).thenComparing(compare);
+        var starts=new TreeSet<Instant>();
+        for (int hour=4;hour<=8;hour++) starts.add(date.atTime(hour,30).atZone(Planner.ZONE).toInstant());
+        var nextMinute=earliest.truncatedTo(java.time.temporal.ChronoUnit.MINUTES);
+        if (nextMinute.isBefore(earliest)) nextMinute=nextMinute.plusSeconds(60);
+        if (!nextMinute.isBefore(starts.first()) && !nextMinute.isAfter(starts.last())) starts.add(nextMinute);
+        for (var when:starts) {
+            if (when.isBefore(earliest)) continue;
+            var notes=new LinkedHashSet<String>();
+            var candidates=local.routes(start,end,maxWalk,when,forecast,notes,preference);
+            var options=Planner.rank(candidates,when,Map.of(),Map.of(),maxWalk,preference,forecast,observed);
+            if (options.isEmpty()) continue;
+            var first=options.getFirst().steps().stream().filter(s->s.mode()!=Mode.WALK).findFirst();
+            if (first.isPresent()) {
+                int buffer=Coaches.paid(first.get().line()) ? Coaches.ENTRY_SECONDS+60 : 300;
+                int shift=first.get().waitSeconds()-buffer;
+                if (shift>=60) {
+                    var later=when.plusSeconds(shift/60*60);
+                    if (later.atZone(Planner.ZONE).getHour() >= 9) continue;
+                    var adjusted=Planner.rank(candidates,later,Map.of(),Map.of(),maxWalk,preference,forecast,observed);
+                    if (!adjusted.isEmpty() && compare.compare(adjusted.getFirst(),options.getFirst())<=0) {
+                        when=later;
+                        options=adjusted;
+                    }
+                }
+            }
+            if (best==null || compare.compare(options.getFirst(),best.routes().getFirst())<0
+                    || compare.compare(options.getFirst(),best.routes().getFirst())==0 && when.isAfter(best.asOf())) {
+                notes.add("清晨方案按出发日班表和预测车程计算。行程从离开起点开始，城际车票余量需核对。");
+                best=new Result("forecast",when,start,end,options,List.copyOf(notes));
+            }
+            if (best!=null && preference.equals("fast") && !when.isBefore(best.routes().getFirst().arrival())) break;
+        }
+        return best!=null ? best : new Result("forecast",date.atTime(8,30).atZone(Planner.ZONE).toInstant(),
+                start,end,List.of(),List.of("清晨搜索时段内也没有找到符合条件的路线。"));
     }
 
     private List<Candidate> cityRoutes(String start,String end,Set<String> notes) {

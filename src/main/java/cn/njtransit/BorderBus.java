@@ -10,9 +10,11 @@ final class BorderBus {
     }
     private static final int[] WEST={380,400,420,440,465,500,540,580,620,660,690,720,750,770,790,820,850,880,910,940,980,1020,1060,1100}, EAST={390,430,470,500,530,560,580,600,630,660,690,730,770,810,840,870,900,920,940,970,1000,1030,1060,1100};
     static Wait estimate(String line,String direction,Instant ready,int fallback,String first){
+        return estimate(line,direction,ready,fallback,first,HubTime.on(line,direction,ready.atZone(Planner.ZONE).toLocalDate()));
+    }
+    static Wait estimate(String line,String direction,Instant ready,int fallback,String first,HubTime hub){
         if(Coaches.paid(line)) return Coaches.routes.get(line).next(ready);
         var local=ready.atZone(Planner.ZONE);
-        var hub=HubTime.on(line,direction,local.toLocalDate());
         if(hub!=null)return hub.next(local.toLocalTime(),first,fallback);
         int minute=local.getHour()*60+local.getMinute();
         if(line.equals("镇江·606路")){

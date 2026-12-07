@@ -2,6 +2,17 @@ const form = document.querySelector('#form');
 const select = id => document.getElementById(id);
 const time = value => new Date(value).toLocaleTimeString('zh-CN', {timeZone:'Asia/Shanghai',hour:'2-digit',minute:'2-digit',hour12:false});
 
+function localDay(value) {
+  return Math.floor((new Date(value).getTime()+28800000)/86400000);
+}
+function journeyTime(value,reference) {
+  const days=localDay(value)-localDay(reference);
+  return (days===1?'次日 ':days>1?days+' 天后 ':'')+time(value);
+}
+function isNight(value) {
+  const hour=new Date(Date.parse(value)+28800000).getUTCHours();
+  return hour>=21 || hour<6;
+}
 let cityRouting = false;
 let active;
 let refreshTimer;
@@ -81,6 +92,9 @@ function busy(on){
 }
 function resetResults(){
   clearRoutes();
+  select('morning').hidden=true;
+  select('morning').disabled=false;
+  select('morning').onclick=null;
   select('decision').hidden=select('context').hidden=select('query-error').hidden=true;
   select('notes').replaceChildren();
   select('stamp').textContent='';
@@ -94,7 +108,7 @@ function clearRoutes(){
   mapPicker.clear();
 }
 const signature=route=>JSON.stringify(route.steps.map(s=>[s.mode,s.line,s.direction,s.from,s.to]));
-function renderRoutes(data,previous){
+function renderRoutes(data,previous,reference){
   if(!data.routes.length)return;
   function activate(index,open=true){
     const route=data.routes[index];
@@ -112,8 +126,8 @@ function renderRoutes(data,previous){
   data.routes.forEach((route,index)=>{
     const tab=element('button');
     const hasTicket = route.steps.some(step => step.coachConnection);
-    const arrival = time(data.mode === 'forecast'
-      ? Math.round(Date.parse(route.arrival) / 60000) * 60000 : route.arrival);
+    const arrival = journeyTime(data.mode === 'forecast'
+      ? Math.round(Date.parse(route.arrival) / 60000) * 60000 : route.arrival,reference);
     const changes = route.transfers ? '换乘' + route.transfers + '次' : '直达';
     const label = route.steps.every(step => step.mode === 'WALK') ? '步行' : changes;
     tab.append(element('b', arrival + ' 到'), element('small', label + (hasTicket ? ' · 购票' : '')));
@@ -130,7 +144,7 @@ function renderRoutes(data,previous){
     tab.addEventListener('pointerleave',()=>clearTimeout(tabTimer));
     tab.addEventListener('click',()=>preview(true));
     tabs.append(tab);
-    const card=showRoute(route,index,data,step=>{
+    const card=showRoute(route,index,data,reference,step=>{
       if(matchMedia('(max-width:880px)').matches) hideSide();
       routeLayer.fit(step);
       select('overview').focus({preventScroll:true});
@@ -151,9 +165,9 @@ function renderRoutes(data,previous){
   });
   activate(Math.max(0,data.routes.findIndex(route=>signature(route)===previous)));
 }
-function showRoute(route, index, {crs,mode},focusWalk) {
+function showRoute(route, index, {crs,mode},reference,focusWalk) {
   // Forecast times and durations use the same rounding. Keep live boarding times in their actual minute.
-  const clock=value=>time(mode==='forecast'?Math.round(Date.parse(value)/60000)*60000:value);
+  const clock=value=>journeyTime(mode==='forecast'?Math.round(Date.parse(value)/60000)*60000:value,reference);
   const card = element('details',undefined,'card'); card.open = index === 0;
   const summary = element('summary');
   const timing=element('h3');
@@ -176,6 +190,8 @@ function showRoute(route, index, {crs,mode},focusWalk) {
   if (steps.some(step => step.rideSource.includes('首末班待核实'))) {
     summary.append(element('p', '部分公交首末班待核实，早晚出行请确认运营时间。', 'meta'));
   }
+  if(route.overnightWaitSeconds>0)
+    summary.append(element('p','途中跨夜候车约 '+Math.round(route.overnightWaitSeconds/60)+' 分钟，可另查清晨出发。','meta'));
   const totals={WALK:0,COACH:0,BUS:0,METRO:0,wait:0,change:0};
   for(const s of route.steps){
     totals.wait+=s.waitSeconds;
@@ -259,6 +275,49 @@ function showRoute(route, index, {crs,mode},focusWalk) {
   }
   card.append(summary,detailBar,list); return card;
 }
+function displayResult(data,reference,previous=null,keepSide=false,offset=0,morning=false) {
+    resetResults();
+    select('stamp').textContent=(data.mode==='live'?'查询时刻 ':'预测出发 ')+new Date(data.asOf).toLocaleString('zh-CN',{timeZone:'Asia/Shanghai',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false});
+    select('status').textContent=data.routes.length?'':data.notes.find(n=>n.includes('可达站点')||n.includes('未找到通路'))||'当前运营时段和步行上限内没有可选路线。';
+    if(data.dayLabel){
+      select('context').hidden=false;
+      select('context').textContent=data.dayLabel+'　'+(data.dayLabel.includes('假期')?'假期缺样时借用周末路况。':'')+'候车按班距、站点记录或默认值估算，未计拥挤排队。';
+    }
+    liveSubmitted=data.mode==='live' && !morning;
+    scheduleRefresh();
+    if(data.decision && data.mode==='live') {
+      const d=data.decision;
+      const precise = stamp => new Date(stamp).toLocaleTimeString('zh-CN',{timeZone:'Asia/Shanghai',hour12:false});
+      select('decision').textContent=(data.mode==='forecast'?'按预测耗时，':'按当前耗时，')+d.line+'在 '+precise(d.latestBoard)+' 前从'+d.station+'出发，可与'+d.alternate+'方案一样早或更早到达。'+d.source+'上车时刻 '+precise(d.expectedBoard)+'。';
+      select('decision').hidden=false;
+    }
+    if(data.decision && data.mode==='forecast'){
+      const d=data.decision;
+      const delta=(Date.parse(d.expectedBoard)-Date.parse(d.latestBoard))/60000;
+      select('context').textContent+=' '+d.line+'方案与'+d.alternate+'方案'+
+        (Math.abs(delta)<1?'相差不到 1 分钟。':'相比，预计'+(delta>0?'慢':'快')+'约 '+Math.round(Math.abs(delta))+' 分钟。');
+    }
+    renderRoutes(data,previous,reference);
+    if(keepSide&&chosen===previous){showSide(true);pane.scrollTop=offset}
+    select('evidence').hidden=false;
+    const calendarGap = data.notes.find(note => note.includes('暂缺城际客运售票班表'));
+    if (calendarGap && !data.notes.some(note => note.includes('可达站点'))) {
+      select('status').textContent = data.routes.length
+        ? '该日缺少城际售票班表，已比较其余可用方案。'
+        : '该日缺少城际售票班表，当前条件下也未找到其他接驳。';
+    } else if (data.routes.length) {
+      select('status').textContent = '悬停查看路线，点击固定方案。';
+    }
+    for(const note of data.notes) select('notes').append(element('li',note));
+    if(morning) {
+      select('stamp').textContent='清晨出发 '+journeyTime(data.asOf,reference);
+      select('status').textContent=data.routes.length
+        ? '可留在起点至 '+journeyTime(data.asOf,reference)+'，行程耗时从离开起点算起。'
+        : '清晨搜索时段内也没有找到符合条件的路线。';
+    } else if(!data.routes.length && isNight(reference)) {
+      select('status').textContent='当前时段未找到可核实的路线。';
+    }
+}
 async function plan(refresh=false) {
   busy(true);
   liveSubmitted=false;
@@ -277,39 +336,58 @@ async function plan(refresh=false) {
     if(request.signal.aborted)return;
     if (!response.ok) throw Error(data.message || '查询失败，请检查输入或稍后重试。');
     const previous=refresh?chosen:null, keepSide=refresh&&!side.hidden&&pinned,offset=pane.scrollTop;
-    if(refresh)resetResults();
-    select('stamp').textContent=(data.mode==='live'?'查询时刻 ':'预测出发 ')+new Date(data.asOf).toLocaleString('zh-CN',{timeZone:'Asia/Shanghai',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false});
-    select('status').textContent=data.routes.length?'':data.notes.find(n=>n.includes('可达站点')||n.includes('未找到通路'))||'当前运营时段和步行上限内没有可选路线。';
-    if(data.dayLabel){
-      select('context').hidden=false;
-      select('context').textContent=data.dayLabel+'　'+(data.dayLabel.includes('假期')?'假期缺样时借用周末路况。':'')+'候车按班距、站点记录或默认值估算，未计拥挤排队。';
+    const reference=data.asOf;
+    displayResult(data,reference,previous,keepSide,offset);
+    const noConnection=!data.routes.length && !data.notes.some(n=>n.includes('可达站点'));
+    const overnight=data.routes.some(r=>r.overnightWaitSeconds>0);
+    if (isNight(reference) || noConnection || overnight) {
+      const button=select('morning');
+      let dawn=null, showingMorning=false;
+      const dawnParams = new URLSearchParams(params);
+      dawnParams.set('mode','morning');
+      dawnParams.set('departure',new Date(Date.parse(reference)+28800000).toISOString().slice(0,19));
+      for(const k of ['origin','destination']) dawnParams.set(k,mapPicker.value(k,false));
+      function offerMorning() {
+        button.onclick=()=>toggleMorning();
+        button.hidden=false;
+        button.textContent=showingMorning?'返回原时段':'查看清晨出发方案';
+      }
+      async function toggleMorning(automatic=false) {
+        clearTimeout(refreshTimer);
+        button.disabled=true;
+        if (!showingMorning && !dawn) select('status').textContent='正在核对清晨的班次和换乘…';
+        try {
+          if (!showingMorning && !dawn) {
+            const response=await fetch('/api/routes?'+dawnParams,{signal:request.signal});
+            const result=await response.json();
+            if (!response.ok) throw Error(result.message || '清晨方案查询失败');
+            dawn=result;
+          }
+          if(request.signal.aborted)return;
+          if (automatic && data.routes.length && (!dawn.routes.length ||
+              Date.parse(dawn.routes[0].arrival)>Math.min(...data.routes.map(r=>Date.parse(r.arrival))))) {
+            select('status').textContent=dawn.routes.length
+              ? '当前方案途中要跨夜候车。清晨 '+time(dawn.asOf)+' 出发，预计 '+journeyTime(dawn.routes[0].arrival,reference)+' 到达。'
+              : '当前方案途中要跨夜候车，清晨也未查到其他接续。';
+            scheduleRefresh();
+            return;
+          }
+          showingMorning=!showingMorning;
+          displayResult(showingMorning?dawn:data,reference,null,false,0,showingMorning);
+          if(showingMorning && !data.routes.length && dawn.routes.length)
+            select('status').textContent='当前时段未找到可核实的路线。'+select('status').textContent;
+          offerMorning();
+        } catch(error) {
+          if (!request.signal.aborted) {
+            select('status').textContent='清晨方案查询失败，可重试。';
+            scheduleRefresh();
+          }
+        } finally {if(!request.signal.aborted)button.disabled=false;}
+      }
+      offerMorning();
+      if ((isNight(reference) && noConnection) ||
+          (overnight && data.routes.every(r=>r.overnightWaitSeconds>0))) await toggleMorning(true);
     }
-    liveSubmitted=data.mode==='live';
-    scheduleRefresh();
-    if(data.decision && data.mode==='live') {
-      const d=data.decision;
-      const precise = stamp => new Date(stamp).toLocaleTimeString('zh-CN',{timeZone:'Asia/Shanghai',hour12:false});
-      select('decision').textContent=(data.mode==='forecast'?'按预测耗时，':'按当前耗时，')+d.line+'在 '+precise(d.latestBoard)+' 前从'+d.station+'出发，可与'+d.alternate+'方案一样早或更早到达。'+d.source+'上车时刻 '+precise(d.expectedBoard)+'。';
-      select('decision').hidden=false;
-    }
-    if(data.decision && data.mode==='forecast'){
-      const d=data.decision;
-      const delta=(Date.parse(d.expectedBoard)-Date.parse(d.latestBoard))/60000;
-      select('context').textContent+=' '+d.line+'方案与'+d.alternate+'方案'+
-        (Math.abs(delta)<1?'相差不到 1 分钟。':'相比，预计'+(delta>0?'慢':'快')+'约 '+Math.round(Math.abs(delta))+' 分钟。');
-    }
-    renderRoutes(data,previous);
-    if(keepSide&&chosen===previous){showSide(true);pane.scrollTop=offset}
-    select('evidence').hidden=false;
-    const calendarGap = data.notes.find(note => note.includes('暂缺城际客运售票班表'));
-    if (calendarGap && !data.notes.some(note => note.includes('可达站点'))) {
-      select('status').textContent = data.routes.length
-        ? '该日缺少城际售票班表，已比较其余可用方案。'
-        : '该日缺少城际售票班表，当前条件下也未找到其他接驳。';
-    } else if (data.routes.length) {
-      select('status').textContent = '悬停查看路线，点击固定方案。';
-    }
-    for(const note of data.notes) select('notes').append(element('li',note));
   } catch(e) {
     if(request.signal.aborted)return;
     const message=refresh?'刷新失败，仍显示上次结果。':e instanceof TypeError?'查询失败，请检查网络后重试。':e.message;

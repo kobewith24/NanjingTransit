@@ -214,6 +214,30 @@ for line in lines:
     for old_pair, pair in zip(zip(old,old[1:]),zip(ids,ids[1:])):
         if pair!=old_pair:track_pairs[old_pair]=pair
 geometry.extend([[*track_pairs[a,b],path] for a,b,path in geometry if (a,b) in track_pairs])
+# The operator's current Gaoyou 20 stop list supersedes the archived service via 第二中学.
+# Both archived directions contain the published platforms in the corresponding order.
+official20 = '临泽新客运站 蒋颜村 朱堆村 法青村 洋汊村 北荡村 东荡村 三联水产市场 兴联 兴楼 米仓 司徒养殖场 徐邵 王家 宝安 俞胡 二沟 二沟卫生院 范家桥 二沟轮窑 南丰桥 红庄桥 一沟大桥 红光桥 陈庄 文体中心 高铁客运枢纽'.split()
+for line in lines:
+    if line[0] != '扬州·高邮20路':
+        continue
+    ids = line[5]
+    sequence = official20 if line[1] == official20[-1] else official20[::-1]
+    indices = [i for i, ident in enumerate(ids) if nodes[ident][0].removeprefix('扬州·') in sequence]
+    if [nodes[ids[i]][0].removeprefix('扬州·') for i in indices] != sequence:
+        raise ValueError('Check Gaoyou 20 platforms against the operator stop list')
+    distances, seconds = [], []
+    for a, b in zip(indices, indices[1:]):
+        if b == a + 1:
+            distances.append(line[6][a])
+            seconds.append(line[7][a])
+        else:
+            _, x, y = nodes[ids[a]]
+            _, lon, lat = nodes[ids[b]]
+            distance = round(1.25 * 111195 * math.hypot((x-lon)*math.cos(math.radians((lat+y)/2)), y-lat))
+            distances.append(distance)
+            seconds.append(round(distance*3.6/20) + 18)
+    line[3:8] = ['0650' if sequence[0] == official20[0] else '0700', '1710',
+                 [ids[i] for i in indices], distances, seconds]
 from runyang import update as update_runyang
 update_runyang(nodes, lines, geometry)
 payload=json.dumps({"stops":nodes,"lines":lines,"busTracks":geometry},ensure_ascii=False,separators=(",",":")).encode()

@@ -95,6 +95,36 @@ class RegionTest {
         assertTrue(Planner.rank(List.of(new Candidate(List.of(ride))),at,Map.of(),Map.of(),5000,"fast").isEmpty());
     }
 
+    @Test void overnightRegionalTripIsCheckedAndMorningTripStartsAtHome() throws Exception {
+        var at=LocalDateTime.of(2026,12,7,21,38).atZone(Planner.ZONE).toInstant();
+        var mapper=new ObjectMapper().findAndRegisterModules();
+        var history=new History(mapper,dir.resolve("night").toString());
+        var network=new LocalNetwork(mapper);
+        var service=new TransitService(new Amap(null,""),new Feeds(null,null){
+            @Override List<Instant> arrivals(BusKey key,Instant now){return List.of();}
+        },Clock.fixed(at,Planner.ZONE),false,new Forecast(history),network,history);
+        try {
+            for (String mode:List.of("live","forecast")) {
+                var current=service.plan("扬州市图书馆","总统府",mode,"2026-12-07T21:38",5000,"fast");
+                for (var route:current.routes()) for (var step:route.steps()) {
+                    if (step.line().equals("扬州·高邮20路"))
+                        assertFalse(step.from().endsWith("第二中学") || step.to().endsWith("第二中学"));
+                    if (step.line().equals("扬州·高邮188路") || step.line().equals("扬州·高邮20路"))
+                        assertFalse(Planner.night(step.board()));
+                    if (Planner.night(step.board())) assertFalse(step.rideSource().contains("首末班待核实"));
+                }
+            }
+            var morning=service.plan("扬州市图书馆","总统府","morning","2026-12-07T21:38",5000,"fast");
+            var best=morning.routes().getFirst();
+            assertEquals(LocalDate.of(2026,12,8),morning.asOf().atZone(Planner.ZONE).toLocalDate());
+            assertEquals(1,best.transfers());
+            assertTrue(best.steps().stream().anyMatch(s->s.line().equals("扬州西—南京南（购票）")
+                    && s.board().atZone(Planner.ZONE).toLocalTime().equals(LocalTime.of(6,45))));
+            assertTrue(best.seconds()<4*3600);
+            assertEquals(0,best.overnightWaitSeconds());
+        } finally {service.close();}
+    }
+
     @Test void runyangUsesNewStopsAndDirectionSpecificPublishedDates() throws Exception {
         var network=new LocalNetwork(new ObjectMapper());
         var at=LocalDate.of(2026,12,8).atTime(7,12).atZone(Planner.ZONE).toInstant();

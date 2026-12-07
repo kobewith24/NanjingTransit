@@ -77,7 +77,24 @@ final class Model {
         }
     }
     record CoachConnection(int spareSeconds, String followingDeparture, boolean referenceOnly, String source) {}
-    record Option(int seconds, int walkMeters, int transfers, Instant arrival, List<Step> steps) {}
+    record Option(int seconds, int walkMeters, int transfers, Instant arrival, List<Step> steps) {
+        @com.fasterxml.jackson.annotation.JsonProperty("overnightWaitSeconds")
+        public int overnightWaitSeconds() {
+            int total=0;
+            for (var step:steps) {
+                if (step.waitSeconds()<7200) continue;
+                var board=step.board().atZone(Planner.ZONE);
+                var ready=board.minusSeconds(step.waitSeconds());
+                for (var date=ready.toLocalDate(); !date.isAfter(board.toLocalDate()); date=date.plusDays(1)) {
+                    var start=date.atStartOfDay(Planner.ZONE);
+                    var end=start.plusHours(5);
+                    var overlap=java.time.Duration.between(ready.isAfter(start)?ready:start,board.isBefore(end)?board:end);
+                    if (overlap.toMinutes()>=60) {total+=step.waitSeconds();break;}
+                }
+            }
+            return total;
+        }
+    }
     record Result(String mode, Instant asOf, String origin, String destination,
                   List<Option> routes, List<String> notes, String crs) {
         Result(String mode, Instant asOf, String origin, String destination, List<Option> routes, List<String> notes) {
