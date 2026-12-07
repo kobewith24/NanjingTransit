@@ -291,8 +291,9 @@ class LocalNetwork {
             access.addAll(access(a,maxWalk,true,previous,radius));
             exit.addAll(access(b,maxWalk,false,previous,radius));
             if(previous<0 && maxWalk>1365){
-                access.addAll(access(a,maxWalk,true,1365,2600,true));
-                exit.addAll(access(b,maxWalk,false,1365,2600,true));
+                int hubRadius = Math.min(5000,maxWalk);
+                access.addAll(access(a,maxWalk,true,1365,hubRadius,true));
+                exit.addAll(access(b,maxWalk,false,1365,hubRadius,true));
             }
             previous=radius;
             if(access.isEmpty() || exit.isEmpty())continue;
@@ -318,44 +319,53 @@ class LocalNetwork {
         if (next[i]==null || score(value,penalty)<score(next[i],penalty)) next[i]=value;
     }
     private void scan(List<WalkLink> access,List<WalkLink> exit,Mode only,int penalty,int limit,List<Candidate> out,java.time.Instant departure,Forecast forecast,int rounds,boolean includeCoaches) {
-        int month=departure.atZone(Planner.ZONE).getMonthValue();
+        var serviceDate = departure.atZone(Planner.ZONE).toLocalDate();
         Label[] ready=new Label[stops.size()];
         for(var n:access) {
-            ready[n.node]=new Label(null,n.leg,n.leg.seconds(),n.leg.meters());
+            offer(ready,n.node,new Label(null,n.leg,n.leg.seconds(),n.leg.meters()),penalty);
         }
         for(int round=0;round<rounds;round++) {
             Label[] reached=new Label[stops.size()];
             for(Line line:lines) {
                 boolean coach=Coaches.paid(line.name);
                 if(coach && !includeCoaches || only!=null && line.mode!=only) continue;
-                // An unbounded night or peak-only bus must not be offered as all-day service.
-                if(line.mode==Mode.BUS && (line.first.isBlank() || line.last.isBlank())
-                        && (line.name.contains("夜间") || line.name.contains("高峰")))continue;
                 boolean reachable=false;
                 for(int id:line.ids) if(ready[id]!=null){reachable=true;break;}
                 if(!reachable)continue;
-                var season=HubTime.season(line.name,line.terminal,month);
-                String first=season==null?line.first:season.first(),lastTime=season==null?line.last:season.last();
+                var notices = ServiceNotices.on(line.name, serviceDate);
+                if (notices.stream().anyMatch(ServiceNotices.Notice::wholeLine)) continue;
+                var schedule = HubTime.on(line.name,line.terminal,serviceDate);
+                if (schedule != null && schedule.waitSeconds() < 0) continue;
+                boolean window = schedule != null && !schedule.first().isBlank();
+                String first=window?schedule.first():line.first,lastTime=window?schedule.last():line.last;
+                if(line.mode==Mode.BUS && (first.isBlank() || lastTime.isBlank())
+                        && (line.name.contains("夜间") || line.name.contains("高峰")))continue;
                 String city=Region.operator(line.name).name();
                 Label boarding=null;
+                HubTime.Run boardedRun=null;
                 int boardSeconds=0, arrivalSeconds=0;
                 int defaultWait=line.mode==Mode.METRO?180:360;
                 int boardIndex=0,running=0,meters=0,offset=0,startOffset=0;
                 for(int i=0;i<line.ids.length;i++) {
                     int id=line.ids[i];
                     if(i>0) offset+=line.times[i-1];
+                    if (!notices.isEmpty() && notices.stream().anyMatch(n -> n.affects(stops.get(id).name))) {
+                        boarding = null; // The old path through this stop is no longer usable.
+                        continue;
+                    }
                     if(boarding!=null) {
                         running+=line.times[i-1]; meters+=line.distances[i-1];
-                        int ride=line.mode==Mode.BUS && RoadProfile.available(city) && !coach && !line.name.equals("扬州·仪征99路")
+                        int ride=boardedRun==null && line.mode==Mode.BUS && RoadProfile.available(city) && !coach && !line.name.equals("扬州·仪征99路")
                                 ? Forecast.busSeconds(running,departure.plusSeconds(boardSeconds),city) : running;
-                        int seconds=boardSeconds+ride;
+                        int seconds=boardedRun==null ? boardSeconds+ride
+                                : Math.toIntExact(boardedRun.at(offset).getEpochSecond()-departure.getEpochSecond());
                         arrivalSeconds=seconds;
                         if(reached[id]==null || seconds+(long)penalty*boarding.walked<score(reached[id],penalty)) {
                             var leg=new Leg(line.mode,line.name,stops.get(line.ids[boardIndex]).name,stops.get(id).name,
                                     line.terminal,running,meters,defaultWait,
                                     shifted(first,startOffset),shifted(lastTime,startOffset),
                                     line.trace.points.subList(line.trace.offset[boardIndex],line.trace.offset[i]+1),
-                                    line.trace.gaps[i]!=line.trace.gaps[boardIndex]);
+                                    line.trace.gaps[i]!=line.trace.gaps[boardIndex],List.of(),startOffset);
                             reached[id]=new Label(boarding,leg,seconds,boarding.walked);
                         }
                     }
@@ -365,14 +375,27 @@ class LocalNetwork {
                             ? forecast.metroWait(line.name,departure.plusSeconds(here.seconds)) : defaultWait;
                     if (line.name.equals(NingmaExpress.LINE))
                         wait = NingmaExpress.waitSeconds(line.terminal, departure.plusSeconds(here.seconds), shifted(first, offset));
-                    if(line.mode==Mode.BUS)wait=BorderBus.estimate(line.name,line.terminal,departure.plusSeconds(here.seconds),wait,shifted(first,offset)).seconds();
+                    HubTime.Run nextRun = null;
+                    if (line.mode==Mode.BUS) {
+                        var readyAt = departure.plusSeconds(here.seconds);
+                        var day = readyAt.atZone(Planner.ZONE).toLocalDate();
+                        var table = day.equals(serviceDate) ? schedule : HubTime.on(line.name,line.terminal,day);
+                        if (table != null && table.times().length > 0) {
+                            nextRun = table.nextRun(readyAt,offset,city,day);
+                            if (nextRun==null) continue;
+                            wait = Math.toIntExact(nextRun.at(offset).getEpochSecond()-readyAt.getEpochSecond());
+                        } else {
+                            wait=BorderBus.estimate(line.name,line.terminal,readyAt,wait,shifted(first,offset)).seconds();
+                        }
+                    }
                     if(wait<0)continue;
                     int proposed=here.seconds+wait;
                     if(boarding!=null && proposed+(long)penalty*here.walked >= arrivalSeconds+(long)penalty*boarding.walked)
                         continue;
-                    if(!Planner.inService(departure.plusSeconds(proposed),shifted(first,offset),shifted(lastTime,offset)))
+                    if(nextRun==null && !Planner.inService(departure.plusSeconds(proposed),shifted(first,offset),shifted(lastTime,offset)))
                         continue;
                     boarding=here;
+                    boardedRun=nextRun;
                     boardSeconds=proposed;
                     boardIndex=i;
                     running=0;
@@ -388,7 +411,8 @@ class LocalNetwork {
                 finishes.add(new Label(best,last,best.seconds+last.seconds(),best.walked+n.leg.meters()));
             }
             finishes.sort(Comparator.comparingLong(l->score(l,penalty)));
-            finishes.stream().limit(forecast==null?2:6).map(LocalNetwork::candidate).forEach(out::add);
+            finishes.stream().map(LocalNetwork::candidate).filter(c -> !c.returnsToStop())
+                    .limit(forecast==null?2:6).forEach(out::add);
             // A six-ride itinerary via Yizheng can beat a four-ride detour via Zhenjiang.
             if(round+1==rounds) break;
             ready=new Label[stops.size()];

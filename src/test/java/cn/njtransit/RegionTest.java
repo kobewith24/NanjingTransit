@@ -2,6 +2,7 @@ package cn.njtransit;
 
 import java.time.*;
 import java.util.List;
+import java.util.Map;
 import java.nio.file.Path;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
@@ -65,6 +66,57 @@ class RegionTest {
         assertEquals(600,HubTime.find("129路","南京南站").next(LocalTime.NOON,"",360).seconds());
         assertNull(HubTime.find("129路","不存在的方向"));
     }
+    @Test void publishedRestrictionsAndSeasonalWindowsApplyToEachDirection() {
+        var weekday = LocalDate.of(2026,12,8);
+        var weekend = LocalDate.of(2026,12,12);
+        assertEquals(5100, HubTime.find("常州·溧阳188路", "社渚公交站").waitSeconds());
+        assertEquals(-1, HubTime.on("扬州·高邮T3路", "汤庄村", LocalDate.of(2027,1,1)).waitSeconds());
+        assertTrue(HubTime.on("扬州·高邮T3路", "汤庄村", LocalDate.of(2026,12,12)).times().length > 0);
+        assertEquals("2100", HubTime.on("滁州·11路","一院北院区",weekday).last());
+        assertEquals("2140", HubTime.on("滁州·11路","一院北院区",LocalDate.of(2027,6,1)).last());
+        assertTrue(HubTime.on("镇江·520路","大东公交站",weekday).times().length > 0);
+        assertEquals(-1, HubTime.on("镇江·520路","大东公交站",weekend).waitSeconds());
+        assertEquals(-1, HubTime.on("镇江·520路","大东公交站",LocalDate.of(2027,1,1)).waitSeconds());
+        assertTrue(HubTime.on("镇江·520路","大东公交站",LocalDate.of(2027,1,31)).times().length > 0);
+        var window=HubTime.on("滁州·11路","一院北院区",weekday);
+        assertEquals(60,window.next(LocalTime.of(6,9),"0610",360).seconds());
+        assertEquals(-1,window.next(LocalTime.of(21,1),"0610",360).seconds());
+    }
+
+    @Test void suspendedServicesAndWithdrawnStopsCannotBeUsed() {
+        var day=LocalDate.of(2026,12,8);
+        assertTrue(ServiceNotices.blocksBoarding("332路","南京开发区","栖霞山总站",day));
+        assertFalse(ServiceNotices.blocksBoarding("332路","南京开发区","栖霞山总站",LocalDate.of(2026,9,29)));
+        assertTrue(ServiceNotices.blocksBoarding("扬州·27路","扬州·个园","扬州·蒋王公交首末站",day));
+        assertFalse(ServiceNotices.blocksBoarding("27路","个园","其他站",day));
+        var ride=new Leg(Mode.BUS,"扬州·385路","吴桥客运站","进化村村部","进化村村部",
+                900,4000,360,"0600","1900",List.of());
+        var at=day.atTime(12,0).atZone(Planner.ZONE).toInstant();
+        assertTrue(Planner.rank(List.of(new Candidate(List.of(ride))),at,Map.of(),Map.of(),5000,"fast").isEmpty());
+    }
+
+    @Test void runyangUsesNewStopsAndDirectionSpecificPublishedDates() throws Exception {
+        var network=new LocalNetwork(new ObjectMapper());
+        var at=LocalDate.of(2026,12,8).atTime(7,12).atZone(Planner.ZONE).toInstant();
+        var options=network.routes("扬州·新北门桥","镇江·和平路",300,at);
+        assertTrue(options.stream().flatMap(c -> c.legs().stream()).anyMatch(l -> l.line().equals("扬州·润扬城际旅游专线")
+                && l.from().equals("扬州·新北门桥") && l.to().equals("镇江·和平路")));
+        var forecast=new Forecast(new History(new ObjectMapper(),dir.resolve("runyang").toString()));
+        for (var model : new Forecast[]{forecast,null}) {
+            var ranked = Planner.rank(options,at,Map.of(),Map.of(),300,"fast",model,at,true);
+            assertEquals(0,ranked.getFirst().transfers());
+            assertEquals("07:20",ranked.getFirst().steps().stream().filter(s->s.mode()==Mode.BUS).findFirst().orElseThrow()
+                    .board().atZone(Planner.ZONE).toLocalTime().toString());
+            for (var option : ranked) {
+                var rides = option.steps().stream().filter(s->s.mode()!=Mode.WALK).toList();
+                assertTrue(rides.stream().limit(Math.max(0, rides.size()-1)).noneMatch(s->s.to().equals("镇江·和平路")));
+            }
+        }
+        assertEquals(480,BorderBus.estimate("扬州·润扬城际旅游专线","镇江·焦山风景区",at,360,"0630").seconds());
+        assertEquals(-1,BorderBus.estimate("扬州·润扬城际旅游专线","镇江·焦山风景区",at.plus(Duration.ofDays(3)),360,"0630").seconds());
+        assertEquals(480,BorderBus.estimate("扬州·润扬城际旅游专线","扬州·新北门桥",at.plus(Duration.ofDays(3)),360,"0630").seconds());
+    }
+
     @Test void nonNanjingCoachAndAirportConnections(){
         Instant t=LocalDateTime.of(2026,12,4,7,30).atZone(Planner.ZONE).toInstant();
         assertEquals(1800,Coaches.routes.get("宣城总站—常州总站（购票）").next(t).seconds());

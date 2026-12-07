@@ -12,8 +12,7 @@ final class BorderBus {
     static Wait estimate(String line,String direction,Instant ready,int fallback,String first){
         if(Coaches.paid(line)) return Coaches.routes.get(line).next(ready);
         var local=ready.atZone(Planner.ZONE);
-        var hub=HubTime.season(line,direction,local.getMonthValue());
-        if(hub==null)hub=HubTime.find(line,direction);
+        var hub=HubTime.on(line,direction,local.toLocalDate());
         if(hub!=null)return hub.next(local.toLocalTime(),first,fallback);
         int minute=local.getHour()*60+local.getMinute();
         if(line.equals("镇江·606路")){

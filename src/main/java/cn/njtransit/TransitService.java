@@ -35,7 +35,7 @@ class TransitService {
         var notes=Collections.synchronizedSet(new LinkedHashSet<String>());
         Instant observed=clock.instant();
         if(mode.equals("forecast") || !amap.configured())
-            notes.add("本地公交站序来自 2025 年线网。跨市可换乘公交、轨道及部分购票班车，最多 9 段乘车，不含国铁。跨界公交使用归档城市的路况，低频线路、临时停运及末班衔接请向运营方核实。");
+            notes.add("本地公交以 2025 年站序为底，叠加已核对的 2026 年运营变更、公交班表及分季规则。跨市可换乘公交、轨道及部分购票班车，最多 9 段乘车，不含国铁。跨界公交使用归档城市的路况，低频线路、临时停运及末班衔接请向运营方核实。");
         if (mode.equals("forecast")) {
             Instant when;
             try { when=LocalDateTime.parse(departure).atZone(Planner.ZONE).toInstant(); }

@@ -1,6 +1,7 @@
 package cn.njtransit;
 
 import java.time.Instant;
+import java.util.HashSet;
 import java.util.List;
 
 final class Model {
@@ -21,7 +22,11 @@ final class Model {
         Portal(Point point,String name,String action){this(point,name,action,0);}
     }
     record Leg(Mode mode, String line, String from, String to, String direction,
-               int seconds, int meters, int waitEstimate, String first, String last, List<Point> shape, boolean schematic, List<Portal> portals) {
+               int seconds, int meters, int waitEstimate, String first, String last, List<Point> shape, boolean schematic, List<Portal> portals, int offsetSeconds) {
+        Leg(Mode mode, String line, String from, String to, String direction, int seconds, int meters,
+            int waitEstimate, String first, String last, List<Point> shape, boolean schematic, List<Portal> portals) {
+            this(mode,line,from,to,direction,seconds,meters,waitEstimate,first,last,shape,schematic,portals,-1);
+        }
         Leg(Mode mode, String line, String from, String to, String direction, int seconds, int meters,
             int waitEstimate, String first, String last, List<Point> shape, boolean schematic) {
             this(mode,line,from,to,direction,seconds,meters,waitEstimate,first,last,shape,schematic,List.of());
@@ -32,7 +37,21 @@ final class Model {
             this(mode,line,from,to,direction,seconds,meters,waitEstimate,first,last,shape,shape.size()<2);
         }
     }
-    record Candidate(List<Leg> legs) {}
+    record Candidate(List<Leg> legs) {
+        boolean returnsToStop() {
+            var visited = new HashSet<Point>();
+            Point previous = null;
+            for (Leg leg : legs) {
+                if (leg.shape().isEmpty()) continue;
+                for (var point : List.of(leg.shape().getFirst(),leg.shape().getLast())) {
+                    if (point.equals(previous)) continue; // Consecutive steps meet on the same platform.
+                    if (!visited.add(point)) return true;
+                    previous = point;
+                }
+            }
+            return false;
+        }
+    }
     record BusKey(String station, String line, String direction) {}
     record Road(int seconds, String source) {}
     record Step(Mode mode, String line, String from, String to, String direction, int meters,

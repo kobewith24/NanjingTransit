@@ -40,23 +40,12 @@ final class Planner {
         for(var option:options.values())reference.merge(ticketed(option),option,
                 (a,b)->byTime.compare(a,b)<=0?a:b);
         var ordered=options.values().stream()
-                .filter(o->!detour(o,reference.get(ticketed(o)))).filter(o->!redundantTransfer(o,direct)).sorted(sort)
+                .filter(o->preference.equals("walk") && o.walkMeters()<reference.get(ticketed(o)).walkMeters()
+                        || !detour(o,reference.get(ticketed(o)))).filter(o->!redundantTransfer(o,direct)).sorted(sort)
                 .filter(o->!ticketed(o) || seenTrips.add(o.steps().stream()
                         .filter(s->Coaches.paid(s.line())).map(s->s.line()+s.board())
                         .reduce("",String::concat))).toList();
-        if(ordered.size()<=5) return ordered;
-        Set<Option> selected=new LinkedHashSet<>();
-        Set<List<Mode>> families=new HashSet<>();
-        selected.add(ordered.getFirst());
-        boolean ticket=ticketed(ordered.getFirst());
-        ordered.stream().filter(o->ticketed(o)!=ticket).findFirst().ifPresent(selected::add);
-        for(var option:ordered) {
-            var family=option.steps().stream().map(Step::mode).filter(mode->mode!=Mode.WALK).distinct().sorted().toList();
-            if(families.add(family)) selected.add(option);
-            if(selected.size()==5) break;
-        }
-        for(var option:ordered){ if(selected.size()==5) break;selected.add(option); }
-        return selected.stream().sorted(sort).toList();
+        return ordered.stream().limit(5).toList();
     }
 
     // Do not reward a large geographic detour for saving a short walk.
@@ -79,14 +68,20 @@ final class Planner {
         for(var shortcut:direct) {
             if(ticketed(shortcut)!=ticketed(trip) || shortcut.seconds()>trip.seconds() || shortcut.walkMeters()>trip.walkMeters())continue;
             for(var ride:shortcut.steps())
-                if(ride.mode()==first.mode() && ride.from().equals(first.from()) && ride.to().equals(last.to()))
+                if(ride.mode()==first.mode() && (ride.from().equals(first.from()) || samePlatform(ride,first,true))
+                        && (ride.to().equals(last.to()) || samePlatform(ride,last,false)))
                     return true;
         }
         return false;
     }
 
+    private static boolean samePlatform(Step a, Step b, boolean from) {
+        if (a.shape().isEmpty() || b.shape().isEmpty()) return false;
+        return from ? a.shape().getFirst().equals(b.shape().getFirst()) : a.shape().getLast().equals(b.shape().getLast());
+    }
+
     private static Option evaluate(Candidate c, Instant start, Map<BusKey,List<Instant>> arrivals, Map<Leg,Road> roads,Forecast forecast,Instant cutoff,boolean localRoad) {
-        if (c.legs().isEmpty()) return null;
+        if (c.legs().isEmpty() || c.returnsToStop()) return null;
         Instant cursor = start;
         List<Step> steps = new ArrayList<>();
         int walked = 0, boardings = 0;
@@ -95,6 +90,18 @@ final class Planner {
             Leg leg=c.legs().get(index);
             if(transit && (index==0 || index==c.legs().size()-1) && leg.shortAccess())continue;
             Instant board = cursor;
+            HubTime.Run scheduled = null;
+            if (leg.mode() == Mode.BUS) {
+                var date = cursor.atZone(ZONE).toLocalDate();
+                if (ServiceNotices.blocksBoarding(leg.line(),leg.from(),leg.to(),date)) return null;
+                var schedule = HubTime.on(leg.line(), leg.direction(), date);
+                if (schedule != null && schedule.waitSeconds() < 0) return null;
+                if (leg.offsetSeconds() >= 0 && schedule != null && schedule.times().length > 0
+                        && (forecast != null || arrivals.getOrDefault(new BusKey(leg.from(),leg.line(),leg.direction()),List.of()).isEmpty())) {
+                    scheduled = schedule.nextRun(cursor,leg.offsetSeconds(),Region.operator(leg.line()).name(),date);
+                    if (scheduled == null) return null;
+                }
+            }
             String wait = "", ride = "路线预计";
             int duration = leg.seconds();
             if (leg.mode() == Mode.WALK) {
@@ -113,6 +120,12 @@ final class Planner {
                 board = cursor.plusSeconds(waitSeconds).truncatedTo(java.time.temporal.ChronoUnit.SECONDS);
                 wait = "宁马快车 · 两端按公布发车时刻，中途按车程推算";
                 ride = "按站距和五站停靠估算";
+            } else if (scheduled != null) {
+                boardings++;
+                board = scheduled.at(leg.offsetSeconds());
+                duration = Math.toIntExact(Duration.between(board, scheduled.at(leg.offsetSeconds()+leg.seconds())).toSeconds());
+                wait = scheduled.source();
+                ride = RoadProfile.available(scheduled.city()) ? "按同一班车始发时刻和沿途分时路况估算" : "按同一班车始发时刻和基础车程估算";
             } else if (forecast!=null) {
                 boardings++;
                 var predicted=forecast.estimate(leg,cursor,cutoff);

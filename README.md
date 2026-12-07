@@ -42,7 +42,7 @@ Windows 用户也可以在项目目录运行 `.\run.ps1`。脚本在缺少 JAR �
 
 - **步行接驳** 使用 OpenStreetMap 有向路网和多源 A* 搜索，结合地铁出入口计算绕行距离。首尾短于 50 米的接驳略去，中途换乘保留。缺少内部道路或通道资料时标注估算。
 - **换乘搜索** 按乘车段数逐轮扩展。同城通常最多 4 段，直线距离超过 20 公里时最多 6 段，跨市最多 9 段。城际班车至少预留 10 分钟进站，错过末班不跨夜续乘。
-- **排序** 可选最早到达、步行最少或换乘最少。分别比较购票与普通方案，剔除同时多耗时超过 1 小时、路程超过同类最快方案 1.5 倍且换乘更多的绕行方案，最多返回 5 条。
+- **排序** 可选最早到达、步行最少或换乘最少。同一班公交的各站共用始发时刻，剔除返回已经到过的换乘点或终点的绕行后，按所选条件取前 5 条。优先步行最少时，能节省步行的绕行方案也参与比较。
 - **历史估算** 实时查询产生的可用预报和路况快照写入本地 `data/observations.jsonl`。按线路、方向、站点、小时和日期类型匹配，至少覆盖 3 天后，先取每日中位数，再跨日期取中位数。观测文件不随仓库分发。
 
 ## 数据覆盖与误差
@@ -50,12 +50,18 @@ Windows 用户也可以在项目目录运行 `.\run.ps1`。脚本在缺少 JAR �
 | 资料 | 当前版本 |
 | --- | --- |
 | [七市公交站序](src/main/resources/static/region-bus.tsv) | 5,263 条定向站序，含往返与区间车，主要来自 2025 年线网 |
-| [枢纽班次](src/main/resources/static/hub-times.tsv) | 266 个方向，其中 40 个有逐班表、21 个有首末班、205 个有班距 |
+| [枢纽班次](src/main/resources/static/hub-times.tsv) | 1,698 个方向有常规参考，其中 534 个有逐班表。另有 214 个方向可按[季节或运营日](src/main/resources/static/service-calendar.tsv)匹配，18 个方向因适用条件待核实暂缓推荐 |
 | [城际发车记录](src/main/resources/static/coaches.tsv) | 基础档案含 26 组上下车点、149 条记录。新增[按乘车日的售票班表](src/main/resources/static/coach-calendar.tsv)，2026-12-08 有 21 个方向、107 条记录 |
 | [分时路况](src/main/resources/static/region-roads.tsv) | 南京、扬州、镇江、常州的主城区道路指数，取 2026 年 11 月 26 日至 12 月 6 日与 2025 年同期参考值 |
+| [运营变更](src/main/resources/static/service-notices.tsv) | 16 条规则，含撤号、施工停运、改约车和撤站。已知失效的旧站序先剔除，再比较路线 |
+| [客运量和进站量](src/main/resources/static/passenger-volumes.tsv) | 28 条汇总记录，含南京、常州、句容 2026 年 8–10 月的轨道客运量与进站量，注明范围、期间与单位 |
 | [跨市车流](src/main/resources/static/corridor-flow.tsv) | 统计口径各异，仅供查阅，不直接换算成公交车速 |
 
+按线路归属统计，有公开班表、首末班或班距参考的 1,912 个方向分布在南京（606）、扬州（255）、镇江（285）、常州（383）、滁州（163）、马鞍山（98）和宣城（122）。同一方向只计一次。实际出行还要检查运营日与变更公告。
+
 **两种模式按北京时间的实际上车日期匹配城际售票记录。** 销售页覆盖其他日期时不会沿用其发车时间。机场常规班表单独显示来源日期与乘车条件。宁马 S2 在普通车之外加入五站快车，双向 09:00–16:00 整点发车，工作日另含太白往西善桥的 07:09。两端发车采用[南京市政府公布的运营安排](https://www.nanjing.gov.cn/hdjl/hygq/202604/t20260422_5828019.html)，中途时刻与车程按站距估算。 票价、余票、临时停运及机场班车乘车资格需要向运营方确认。滁州、马鞍山、宣城缺少同口径分时路速。预测精度尚未经独立乘车记录验证。线网缺口、步行上限及搜索范围都会影响结果，暂不含国铁。
+
+润扬城际旅游专线采用 2026 年 9 月调整后的双向 21 站，途经镇江和平路。两端发车时刻采用公开班表参考。新北门桥始发方向的逐班表仅列周一至周四及周六、周日，周五的该方向暂缓推荐。站间车程与中途到站时间为估算。[站序调整](https://www.sina.cn/news/detail/5347686350849792.html) · [扬州端时刻来源](https://www.modiauto.com.cn/cx/bus_67348.html)
 
 [数据来源、计算口径和许可](src/main/resources/static/data-sources.html) · [未参与规划的待核实记录](src/main/resources/static/pending.tsv)
 
@@ -104,6 +110,8 @@ Windows 安装 Python 的 `requests` 和 `beautifulsoup4` 后，运行 `.\run.ps
 将 CPTOND-2025 的 nanking、yangzhou、zhenjiang、changzhou、ma_on_shan、chuzhou、xuancheng 七市公交与常州地铁 shapefile 及对应 DBF 解压到 .cache/sources。此目录还需包含原有的 Nanjing-L.json、route_frequency_sources.csv、Geofabrik 的 jiangsu.osm.pbf 和 anhui.osm.pbf，以及 DataV.GeoAtlas 的江苏、安徽省市级边界 320000.json、340000.json。
 
 使用 Node.js 运行 tools/build_region.cjs。安装 pyosmium 4 和 Pillow 后依次运行 tools/extract_rail.py、tools/build_network.py、tools/build_foot.py、tools/build_access.py、tools/export_records.py。
+
+运行 `python -B tools/collect_city_times.py` 更新七市目录、区县目录及所选站点快照，随后运行 `python -B tools/build_hub_times.py` 生成常规与条件班表。来源日期为网站资料日期，恢复运行或施工结束仍需核对公告并更新运营变更表。
 
 城际和枢纽数据分别由 `tools/build_coaches.py` 和 `tools/build_hub_times.py` 编译，还需要对应的售票、机场班表和公交站点快照。原始缓存未随仓库分发。更改站序后应重新生成步行图和出入口索引，再运行测试。
 

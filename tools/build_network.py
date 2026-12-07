@@ -214,6 +214,8 @@ for line in lines:
     for old_pair, pair in zip(zip(old,old[1:]),zip(ids,ids[1:])):
         if pair!=old_pair:track_pairs[old_pair]=pair
 geometry.extend([[*track_pairs[a,b],path] for a,b,path in geometry if (a,b) in track_pairs])
+from runyang import update as update_runyang
+update_runyang(nodes, lines, geometry)
 payload=json.dumps({"stops":nodes,"lines":lines,"busTracks":geometry},ensure_ascii=False,separators=(",",":")).encode()
 (OUT/"nanjing.json.gz").write_bytes(gzip.compress(payload,compresslevel=5,mtime=0))
 pois=[[nodes[i][0],nodes[i][2],nodes[i][1]] for i in mids.values()]

@@ -71,7 +71,8 @@ class Forecast {
             var h=intervals.get();
             waitSource+=String.format(Locale.ROOT," · 约 %.1f 辆/小时（%d 天/%d 条班距快照）",3600.0/h.seconds(),h.days(),h.snapshots());
         }
-        if(waits.isEmpty() && intervals.isEmpty()){
+        var timetable = HubTime.on(leg.line(), leg.direction(), t.toLocalDate());
+        if (waits.isEmpty() && intervals.isEmpty() || timetable != null && (timetable.times().length > 0 || timetable.waitSeconds() < 0)) {
             var service=BorderBus.estimate(leg.line(),leg.direction(),ready,wait,leg.first());
             wait=service.seconds();
             if(!service.note().equals("候车估算"))waitSource=service.note();

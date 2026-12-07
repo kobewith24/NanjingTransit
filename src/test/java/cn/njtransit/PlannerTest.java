@@ -46,6 +46,16 @@ class PlannerTest {
         var walkOnly=Planner.rank(List.of(new Candidate(List.of(shortWalk))),now,Map.of(),Map.of(),50,"walk");
         assertEquals(49,walkOnly.getFirst().walkMeters());
     }
+    @Test void fiveFastestAreNotDisplacedByASlowerMode() {
+        var candidates = new ArrayList<Candidate>();
+        for (int i=1; i<=6; i++) {
+            var leg = new Leg(i==6?Mode.METRO:Mode.BUS,"测试"+i,"A","B","B",i*60,500,0,"","",List.of());
+            candidates.add(new Candidate(List.of(leg)));
+        }
+        assertEquals(List.of(60,120,180,240,300), Planner.rank(candidates,now,Map.of(),Map.of(),500,"fast")
+                .stream().map(Option::seconds).toList());
+    }
+
     @Test void mixedTransferUsesTimeAfterWalk() {
         var a = new Leg(Mode.METRO,"3号线","A","B","",180,1000,0,"","",List.of());
         var b = new Leg(Mode.BUS,"1路","C","D","E",200,1200,0,"","",List.of());
