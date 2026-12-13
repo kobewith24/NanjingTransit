@@ -1,0 +1,12 @@
+<resources>
+    <style name="TransitTheme" parent="android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:fontFamily">sans</item>
+        <item name="android:colorAccent">#30486A</item>
+        <item name="android:navigationBarColor">#EEF2F7</item>
+        <item name="android:statusBarColor">#EEF2F7</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
+        <item name="android:windowBackground">#EEF2F7</item>
+    </style>
+    <color name="seal">#A33229</color>
+</resources>

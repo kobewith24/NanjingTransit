@@ -2,11 +2,15 @@
 
 **当前版本 v1.3.1** · [Java 后端设计与性能实测](docs/backend.md) · [铁路时刻接口](#铁路时刻接口)
 
+**安卓安装包**　[下载南京通勤 v1.3.1 · 48.4 MiB](https://github.com/kobewith24/NanjingTransit/raw/main/downloads/NanjingTransit-1.3.1.apk) · [手机安装说明和截图](android/README.md) · [SHA-256](downloads/NanjingTransit-1.3.1.apk.sha256)
+
+安卓端直接在手机上规划路线，无需启动电脑或配置服务器。初次打开会准备本地路网。右上角的「体验示例」可在断网时回放公交、铁路和地铁的组合行程。
+
 从扬州市图书馆去南京总统府，坐高铁、动车还是城际客车更快？南京通勤把两端的公交、地铁和步行也算进去，按出发时间比较整段行程。
 
 **覆盖城市**　南京、扬州、镇江、常州、滁州、马鞍山、宣城
 
-**技术栈**　Java 21 · Spring Boot 3.5 · Caffeine · Micrometer · Maven · JavaScript · MapLibre GL JS
+**桌面版技术栈**　Java 21 · Spring Boot 3.5 · Caffeine · Micrometer · Maven · JavaScript · MapLibre GL JS
 
 ![南京通勤 v1.3.1 联合规划，扬州市图书馆到南京总统府，紫色为铁路区间](docs/route-query-v1.3.1.jpg)
 
@@ -31,7 +35,17 @@
 
 </details>
 
-## 快速启动
+## 安卓版
+
+<p>
+  <img width="30%" src="docs/android-home.png" alt="南京通勤安卓版首页">
+  <img width="30%" src="docs/android-route.png" alt="安卓端七市离线路线地图">
+  <img width="30%" src="docs/android-detail.png" alt="手机上的换乘详情">
+</p>
+
+[下载 APK](https://github.com/kobewith24/NanjingTransit/raw/main/downloads/NanjingTransit-1.3.1.apk) · [二维码、安装说明和源码构建](android/README.md)。安装包声明的最低系统版本为 Android 8.0，请保持 Android System WebView 更新。已在 Android 14 模拟器测试。手机仅申请联网权限，离线保留路线计算、简图和匹配日期的班表，在线可查询铁路时刻、公交预报和街区地图。
+
+## 桌面版快速启动
 
 安装 JDK 21 和 Maven 3.9。仓库使用 SHA-256，克隆需要支持该格式的 Git 客户端。公交线网、步行路网和班次资料随仓库提供。首次构建需联网下载 Maven 依赖，运行本地规划无需数据库、Python 或地图密钥。
 
@@ -102,7 +116,7 @@ java -Xmx1536m -jar target/nanjing-transit-1.3.1.jar --spring.profiles.active=de
 
 [数据来源、计算口径和许可](src/main/resources/static/data-sources.html) · [未参与规划的待核实记录](src/main/resources/static/pending.tsv)
 
-## 运行配置
+## 桌面版运行配置
 
 在启动前设置环境变量。高德地图和高德路线服务可独立配置。
 
@@ -119,7 +133,7 @@ java -Xmx1536m -jar target/nanjing-transit-1.3.1.jar --spring.profiles.active=de
 
 默认地图使用 OpenFreeMap，加载失败时尝试 Leaflet 街道图和本地地铁图层。请将服务密钥留在本机环境中。[高德配置说明](https://lbs.amap.com/api/javascript-api-v2/guide/abc/jscode)
 
-## 接口
+## 桌面版接口
 
 ### 铁路时刻接口
 

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="cn.njtransit.check">
+    <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="36"/>
+    <application android:testOnly="true" android:label="南京通勤测试"/>
+    <instrumentation android:name="cn.njtransit.check.DeviceChecks"
+        android:targetPackage="cn.njtransit.app" android:functionalTest="true"/>
+</manifest>

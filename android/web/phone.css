@@ -1,0 +1,79 @@
+/* Compact touch layout. Keep the submit button before the map and the trip sheet above it. */
+:root{--navy:#2b4669;--red:#a63229}
+body{background:#eaf0f6;font-family:system-ui,sans-serif;-webkit-text-size-adjust:100%}
+.landscape{display:none}
+.header-inner{position:relative}
+#phone-example{color:white;letter-spacing:0;font-size:13px;border:1px solid #ffffff75;
+  padding:7px 10px;border-radius:18px;text-decoration:none;background:#172d4c6b;margin-left:auto;white-space:nowrap}
+#form{isolation:isolate}
+.journey{position:relative}
+.phone-suggestions{position:absolute;z-index:40;left:0;right:0;max-height:155px;overflow:auto;
+  background:#fff;border:1px solid #d4dce6;box-shadow:0 6px 14px #1b315426;border-radius:10px}
+.phone-suggestions button{border:0;background:#fff;border-bottom:1px solid #edf0f6;
+  font:inherit;text-align:left;color:var(--navy);padding:10px 14px;min-height:42px;width:100%}
+.phone-suggestions button:active{background:#f2effa}
+.modes input:checked+span{font-weight:bold}
+#map-panel{scroll-margin-top:8px}
+#itinerary{height:70vh;height:70dvh}
+#route-tabs button{min-height:44px}
+#close-side,#to-detail,#evidence,.rail-actions button{min-height:36px}
+#status,#tile-note{font-size:13px}
+#route-key small{display:block}
+#picker .leaflet-control-attribution{font-size:10px}
+.rail-choice span{min-height:38px}
+#swap{min-width:40px;min-height:40px}
+@media(max-width:880px) {
+  .header-inner{height:117px;padding:0 15px 18px;gap:10px}
+  .header-inner h1{font-family:serif;font-size:27px;letter-spacing:2px}
+  .header-inner p{letter-spacing:1px;font-size:11px;margin:2px 0 0}
+  .header-inner .release{font-size:10px;letter-spacing:0;margin-left:1px}
+  .credit{font-size:10px;bottom:25px;right:16px;padding:0;background:none;text-shadow:0 1px 2px #000}
+  .mark{width:36px;height:41px;font-size:22px;flex-shrink:0}
+  header+main{margin-top:-16px;padding:0 9px 15px}
+  .search-panel{padding:13px;border-radius:17px;box-shadow:0 4px 18px #25385112}
+  .search-panel:before{background:#fff}
+  #form{gap:12px}
+  .journey{order:0}
+  .controls{order:1;gap:10px}
+  #map-panel{order:2}
+  #itinerary{order:3;padding:12px 14px;border-radius:20px 20px 0 0}
+  #itinerary::before{content:'';background:#cdd6e0;border-radius:4px;display:block;width:36px;height:4px;margin:0 auto 7px;flex-shrink:0}
+  #side-scroll{padding:0}
+  #availability{font-size:12px;margin:6px 2px 9px}
+  .places{row-gap:8px}
+  .places input,select,input[type=datetime-local]{height:42px;font-size:15px}
+  .places label{grid-template-columns:31px minmax(0,1fr)}
+  .modes label{padding:8px 3px;font-size:14px}
+  #refresh-control{display:flex;justify-content:space-between;align-items:center;gap:5px}
+  #refresh-control label{font-size:13px}
+  #refresh-control p{font-size:12px;margin:0}
+  #submit{min-height:46px}
+  #stamp:empty,.result-meta:has(#stamp:empty):has(#evidence[hidden]){display:none}
+  #map-panel:not(.expanded){border-top:1px solid #dae2ec;padding-top:12px}
+  #map-panel .map-frame{margin-top:8px}
+  #map-panel:not(.expanded) #picker{height:330px;height:clamp(270px,46vh,420px)}
+  .map-tools,.picks{gap:5px}
+  #route-tabs button small{font-size:11px}
+  #map-panel .map-tools button,#region-focus{min-height:36px;padding-inline:7px}
+  .rail-ticket small{font-size:12px}
+  .rail-settings{margin-top:9px}
+  .rail-settings a{font-size:12px}
+  #status:empty{display:none}
+}
+@media(max-width:365px){
+  .header-inner{padding-inline:12px;gap:8px}
+  .header-inner h1{font-size:22px}
+  #phone-example{font-size:12px;padding:6px 8px}
+  .header-inner p{letter-spacing:.3px;font-size:10px}
+  .credit{font-size:9px}
+  #refresh-control p{display:none}
+}
+
+.phone-archive{display:flex;justify-content:space-between;align-items:center;font-size:13px;font-weight:600;
+  color:#684412;background:#fff1d4;border-radius:8px;margin-bottom:8px;padding:3px 10px}
+.phone-archive button{background:none;border:0;color:#69470b;font:inherit;padding:6px 0}
+.phone-time{display:block;color:#435877;font-size:12px;font-weight:550;line-height:1.35;margin:8px 1px -4px}
+.phone-time:empty{display:none}
+#map-panel:not(.expanded){min-height:0}
+#map-panel .map-frame{position:relative}
+@media(max-width:365px){.header-inner .release{font-size:9px}.header-inner h1{letter-spacing:0}}
