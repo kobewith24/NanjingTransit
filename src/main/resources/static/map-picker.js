@@ -111,16 +111,21 @@ const mapPicker = (() => {
     if(e.key==='Escape' && panel.classList.contains('expanded')) id('expand-map').click();
   });
   choose(role);
+  const stopIds=new Map();
   let suggestTimer,seq=0;
   for(const key of keys)fields[key].addEventListener('input',()=>{
     const q=fields[key].value.trim(),token=++seq;
+    if(!updating)id('place-names').replaceChildren();
     clearTimeout(suggestTimer);
     if(updating || !q)return;
     suggestTimer=setTimeout(async()=>{
       try {
-        const res=await fetch('/api/map/names?'+new URLSearchParams({q}));
+        const res=await fetch('/api/map/names?'+new URLSearchParams({q,details:true}));
         const names=await res.json();
-        if(res.ok && token===seq)id('place-names').replaceChildren(...names.map(n=>new Option(n,n)));
+        if(res.ok && token===seq) {
+          for(const option of names)if(option.id.startsWith('stop:'))stopIds.set(option.label,option.id);
+          id('place-names').replaceChildren(...names.map(n=>new Option(n.label,n.label)));
+        }
       }catch{}
     },180);
   });
@@ -358,13 +363,17 @@ const mapPicker = (() => {
       choose(fields.origin.value && !fields.destination.value?'destination':'origin');
     },
     picked:k=>!!picks[k],
+    localStop:k=>!picks[k] && stopIds.has(fields[k].value.trim()),
     cityOf(k) {
       return picks[k] ? regionMap.city(picks[k].wgs)
         : fields[k].value.match(/^(南京|扬州|镇江|常州|滁州|马鞍山|宣城)/)?.[1] || '南京';
     },
     value(k,cityLive){
       const pick=picks[k];
-      if(!pick)return fields[k].value.trim();
+      if(!pick){
+        const name=fields[k].value.trim();
+        return stopIds.get(name) || name;
+      }
       const coord=cityLive?(view.amap?pick.point:toGCJ(pick.wgs)):pick.wgs;
       return (cityLive?'':'wgs:')+coord.map(v=>v.toFixed(6)).join(',');
     }

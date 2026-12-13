@@ -1,11 +1,11 @@
 # 南京通勤 · NanjingTransit
 
-**当前版本 v1.1** · [升级前的 v1.0 备份](https://github.com/kobewith24/NanjingTransit/tree/v1.0)
+**当前版本 v1.2.1** · [升级前的 v1.0 备份](https://github.com/kobewith24/NanjingTransit/tree/v1.0)
 
 给定起点、终点和出发时间，比较南京及周边六市的公共交通路线。规划器把步行、公交、地铁和需单独购票的城际班车连起来，逐段计算到站时间，检查能否赶上下一班车。
 
 **覆盖城市**　南京、扬州、镇江、常州、滁州、马鞍山、宣城  
-**技术栈**　Java 21 · Spring Boot 3.5 · Maven · JavaScript · MapLibre GL JS · Leaflet
+**技术栈**　Java 21 · Spring Boot 3.5 · Caffeine · Micrometer · MyBatis / MySQL（可选） · Maven · JavaScript · MapLibre GL JS · Leaflet
 
 ![从扬州市图书馆到南京总统府的路线，左侧展示接驳、候车与乘车时间](docs/route-preview.jpg)
 
@@ -17,7 +17,7 @@
 git clone https://github.com/kobewith24/NanjingTransit.git
 cd NanjingTransit
 mvn package
-java -Xmx1536m -jar target/nanjing-transit-1.1.0.jar
+java -Xmx1536m -jar target/nanjing-transit-1.2.1.jar
 ```
 
 Windows 用户也可以在项目目录运行 `.\run.ps1`。脚本在缺少 JAR 时自动构建。修改源码后先停止旧进程，再运行 `mvn package`。
@@ -26,12 +26,27 @@ Windows 用户也可以在项目目录运行 `.\run.ps1`。脚本在缺少 JAR �
 
 ## 试一条路线
 
-1. 选择「指定时间预测」，选一个未来日期的 15:44。有对应乘车日售票记录时，会比较城际客运，例如本版的 2026-12-08。
+**历史演示**　在项目根目录运行 `.\run.ps1 -Demo`，或者执行下面的命令。打开页面后会自动计算 2026-12-08 15:44 的「扬州市图书馆 → 总统府」。该模式固定时钟，使用内置班表，禁用实时查询、观测读写和外部售票采集。地图底图仍需网络。演示数据不能用来安排当日出行。
+
+```sh
+java -Xmx1536m -jar target/nanjing-transit-1.2.1.jar --spring.profiles.active=demo
+```
+
+**普通查询**　正常启动后，按以下步骤操作。
+
+1. 选择「指定时间预测」，选一个未来日期的 15:44。可以通过 [服务状态](http://127.0.0.1:8765/api/status) 中的 `coachDates` 查看已收录的乘车日。缺少售票记录时，仍会搜索公交、轨道及常规机场班车。
 2. 输入「扬州市图书馆」和「总统府」，也可以在地图选点并拖动图钉。
 3. 选择「最早到达」，步行上限设为 5 公里，点击「查询路线」。
 4. 悬停方案或地图线路查看详情，点击方案固定侧栏，按 `Esc` 返回。标有「票」的方案需要另购车票。
 
 方案标签显示预计到达时刻和换乘次数。购票段显示预留 10 分钟进站后的余量、同方向下一班或末班提示，以及售票来源。把出发时间调晚十分钟，可以观察首选路线如何变化。地图按线路区分地铁颜色，公交用双线，步行用虚线，并标出乘降、换乘站和已知出入口。
+
+## Java 后端实现
+
+- **本地算路**　多源 A* 计算步行接驳。线路倒排索引和 BitSet 限制每轮扫描范围，末段接驳同时保留到达时间和累计步行量互有优势的候选。
+- **实时数据**　虚拟线程并发查询，按供应商独立限流。Caffeine 按接口时效淘汰缓存，同一请求共享一次未完成的加载。单个调用方超时不会取消其他用户等待的同一份数据。
+- **历史预测**　默认使用 JSONL。可切换 MyBatis、HikariCP 和 MySQL 8 的事务批量写入。按线路、方向、站点、小时与日期类型建立日级索引，查询时只遍历匹配区间。
+- **验证与运行**　详见 [后端设计、数据库配置、指标及实测](docs/backend.md)。正常启动保持单进程，无需数据库或地图密钥。
 
 ## 路线如何计算
 
@@ -44,7 +59,7 @@ Windows 用户也可以在项目目录运行 `.\run.ps1`。脚本在缺少 JAR �
 - **换乘搜索** 按乘车段数逐轮扩展。同城通常最多 4 段，直线距离超过 20 公里时最多 6 段，跨市最多 9 段。城际班车至少预留 10 分钟进站，错过末班不跨夜续乘。
 - **排序** 可选最早到达、步行最少或换乘最少。同一班公交的各站共用始发时刻，剔除返回已经到过的换乘点或终点的绕行后，按所选条件取前 5 条。优先步行最少时，能节省步行的绕行方案也参与比较。
 - **夜间查询** 北京时间 21:00 至次日 06:00，首末班不完整的线路需要本站同方向的实时到站依据，默认班距不能证明仍在运营。跨午夜班次按运营日判断。夜间可在当前行程与清晨出发方案之间切换，清晨行程按实际离开起点计时。
-- **历史估算** 实时查询产生的可用预报和路况快照写入本地 `data/observations.jsonl`。按线路、方向、站点、小时和日期类型匹配，至少覆盖 3 天后，先取每日中位数，再跨日期取中位数。观测文件不随仓库分发。
+- **历史估算** 实时查询产生的可用预报和路况快照默认异步写入本地 `data/observations.jsonl`。按线路、方向、站点、小时和日期类型匹配，至少覆盖 3 天后，先取每日中位数，再跨日期取中位数。观测文件不随仓库分发。
 
 ## 数据覆盖与误差
 
@@ -52,7 +67,7 @@ Windows 用户也可以在项目目录运行 `.\run.ps1`。脚本在缺少 JAR �
 | --- | --- |
 | [七市公交站序](src/main/resources/static/region-bus.tsv) | 5,263 条定向站序，含往返与区间车，主要来自 2025 年线网 |
 | [枢纽班次](src/main/resources/static/hub-times.tsv) | 1,701 个方向有常规参考，其中 535 个有逐班表。另有 215 个方向可按[季节或运营日](src/main/resources/static/service-calendar.tsv)匹配，18 个方向因适用条件待核实暂缓推荐 |
-| [城际发车记录](src/main/resources/static/coaches.tsv) | 基础档案含 26 组上下车点、149 条记录。新增[按乘车日的售票班表](src/main/resources/static/coach-calendar.tsv)，2026-12-08 有 21 个方向、107 条记录 |
+| [城际发车记录](src/main/resources/static/coaches.tsv) | 基础档案含 26 组上下车点、149 条记录。新增[按乘车日的售票班表](src/main/resources/static/coach-calendar.tsv)，2026-12-08 有 107 条记录，2026-12-14 有 102 条记录，各覆盖 21 个方向 |
 | [分时路况](src/main/resources/static/region-roads.tsv) | 南京、扬州、镇江、常州的主城区道路指数，取 2026 年 11 月 26 日至 12 月 6 日与 2025 年同期参考值 |
 | [运营变更](src/main/resources/static/service-notices.tsv) | 16 条规则，含撤号、施工停运、改约车和撤站。已知失效的旧站序先剔除，再比较路线 |
 | [客运量和进站量](src/main/resources/static/passenger-volumes.tsv) | 28 条汇总记录，含南京、常州、句容 2026 年 8–10 月的轨道客运量与进站量，注明范围、期间与单位 |
@@ -91,11 +106,13 @@ curl -G http://127.0.0.1:8765/api/routes \
 
 `maxWalk` 的单位为米。`preference` 接受 `fast`、`walk`、`transfers`。使用 `mode=forecast` 时传入未来的北京时间 `departure`，格式为 `YYYY-MM-DDTHH:mm`。本地选点支持 `wgs:经度,纬度`。结果包含路线分段、地图轨迹、时间来源和数据限制。
 
-`GET /api/status` 查看服务状态，`GET /api/map/names?q=站名` 查询地点建议。
+`GET /api/status` 查看版本、演示开关、乘车日和班表更新状态。`GET /api/map/names?q=站名` 仍返回字符串数组。带 `details=true` 时返回带有 `label` 和 `id` 的建议。把选中项的 `id` 传给 `origin` 或 `destination`，可以明确指定同名站点，例如宝应、高邮、仪征的「扬州·人民医院」。
 
 ## 更新售票班表
 
-Windows 安装 Python 的 `requests` 和 `beautifulsoup4` 后，运行 `.\run.ps1 -RefreshData` 即可在启动时更新本地售票班表。更新文件保存到 `data/coach-calendar.tsv`，下次启动继续使用，无需重新构建。手动启动 JAR 时可在 `-jar` 前加 `-Dtransit.coachCalendar=data/coach-calendar.tsv`。本地文件校验失败时服务使用内置资料。
+安装 Python 的 `requests` 和 `beautifulsoup4` 后，在项目根目录运行 `python -B tools/refresh_coach_calendar.py --local`。应用默认每 60 秒检查一次 `data/coach-calendar.tsv`，数据通过校验后替换内存快照，无需重启。启动时也可以运行 `.\run.ps1 -RefreshData`。
+
+默认不发起定时采集。需要定时更新时，可在启动前设置 PowerShell 环境变量 `$env:TRANSIT_REFRESH_CRON = '0 0 7 * * *'`，每天北京时间 07:00 执行一次。自定义班表路径时需自行提供更新文件。采集失败或文件无效时保留上一次完整快照。`coachRefreshFailed` 可用于检查刷新状态。
 
 要更新随仓库发布的班表，在项目中运行 `python tools/refresh_coach_calendar.py`，然后重新打包并启动服务。脚本读取公开售票页每条记录的乘车日期，核对上下车站和方向。同一来源、同一日期的数据整批替换，其他日期保留。十个来源全部读取成功后才写入。余票请以购票时页面为准。
 

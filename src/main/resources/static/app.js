@@ -13,7 +13,7 @@ function isNight(value) {
   const hour=new Date(Date.parse(value)+28800000).getUTCHours();
   return hour>=21 || hour<6;
 }
-let cityRouting = false;
+let cityRouting = false, demo = false, refreshFailed = false;
 let active;
 let refreshTimer;
 let liveSubmitted=false;
@@ -40,7 +40,9 @@ function optionsChanged() {
     const tomorrow=new Date(Date.now()+86400000+8*3600000);
     form.elements.departure.value=tomorrow.toISOString().slice(0,10)+'T08:00';
   }
-  select('availability').textContent=predictive ? '按日期和时段估算，预测精度尚未实测。' :
+  select('availability').textContent=demo ? '历史演示 · 固定使用归档班次，不能作为当前出行依据。' :
+    refreshFailed ? '班表更新失败，继续使用上次可用数据。' :
+    predictive ? '按日期和时段估算，预测精度尚未实测。' :
     cityRouting ? '使用当前公交预报和高德候选路线。' : '查询当前公交预报和对应乘车日的客运班表。';
 }
 const tabs=select('route-tabs');
@@ -329,7 +331,8 @@ async function plan(refresh=false) {
   }
   try {
     const params = new URLSearchParams(new FormData(form));
-    const cityLive=cityRouting && form.elements.mode.value==='live' && mapPicker.cityOf('origin')===mapPicker.cityOf('destination');
+    const cityLive=cityRouting && form.elements.mode.value==='live' &&
+      !mapPicker.localStop('origin') && !mapPicker.localStop('destination') && mapPicker.cityOf('origin')===mapPicker.cityOf('destination');
     for(const k of ['origin','destination']) params.set(k,mapPicker.value(k,cityLive));
     const response = await fetch('/api/routes?'+params,{signal:request.signal});
     const data = await response.json();
@@ -422,4 +425,18 @@ select('swap').onclick=()=>{
   if(replan && form.checkValidity())plan();
 };
 optionsChanged();
-fetch('/api/status').then(r=>r.json()).then(s=>{cityRouting=s.cityRoutingConfigured;optionsChanged();}).catch(()=>{});
+fetch('/api/status').then(r=>r.json()).then(s=>{
+  cityRouting=s.cityRoutingConfigured;
+  refreshFailed=s.coachRefreshFailed;
+  demo=s.demo;
+  if(demo){
+    form.elements.mode.value='forecast';
+    form.querySelector('[value="live"]').disabled=true;
+    form.elements.origin.value='扬州市图书馆';
+    form.elements.destination.value='总统府';
+    form.elements.departure.value='2026-12-08T15:44';
+    document.querySelector('.release').textContent='历史演示';
+  }
+  optionsChanged();
+  if(demo)plan();
+}).catch(()=>{});

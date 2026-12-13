@@ -55,7 +55,14 @@ final class Model {
     record BusKey(String station, String line, String direction) {}
     record Road(int seconds, String source) {}
     record Step(Mode mode, String line, String from, String to, String direction, int meters,
-                Instant board, Instant end, int waitSeconds, String waitSource, String rideSource, List<Point> shape, boolean schematic, List<Portal> portals) {
+                Instant board, Instant end, int waitSeconds, String waitSource, String rideSource, List<Point> shape, boolean schematic, List<Portal> portals,
+                CoachConnection coachConnection) {
+        Step(Mode mode,String line,String from,String to,String direction,int meters,Instant board,Instant end,
+             int waitSeconds,String waitSource,String rideSource,List<Point> shape,boolean schematic,List<Portal> portals) {
+            this(mode,line,from,to,direction,meters,board,end,waitSeconds,waitSource,rideSource,shape,schematic,portals,
+                    connection(line,board,waitSeconds,Coaches.calendar));
+        }
+
         @com.fasterxml.jackson.annotation.JsonProperty("metroStopCount")
         public Integer metroStopCount() {
             if (mode != Mode.METRO) return null;
@@ -64,12 +71,11 @@ final class Model {
             return shape.size() > 1 ? shape.size() - 1 : null;
         }
 
-        @com.fasterxml.jackson.annotation.JsonProperty("coachConnection")
-        public CoachConnection coachConnection() {
+        static CoachConnection connection(String line,Instant board,int waitSeconds,CoachCalendar calendar) {
             var service = Coaches.routes.get(line);
             if (service == null) return null;
             var local = board.atZone(Planner.ZONE);
-            var next = service.departures(local.toLocalDate()).stream()
+            var next = service.departures(local.toLocalDate(),calendar).stream()
                     .map(CoachCalendar.Trip::time).filter(t -> t.isAfter(local.toLocalTime()))
                     .findFirst().map(java.time.LocalTime::toString).orElse(null);
             return new CoachConnection(Math.max(0, waitSeconds - Coaches.ENTRY_SECONDS),

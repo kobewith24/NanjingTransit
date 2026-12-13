@@ -8,12 +8,19 @@ final class BorderBus {
     static Wait estimate(String line,String direction,Instant ready,int fallback){
         return estimate(line,direction,ready,fallback,"");
     }
+    private static final Wait DEFAULT_BUS_WAIT=new Wait(360,"候车估算");
     private static final int[] WEST={380,400,420,440,465,500,540,580,620,660,690,720,750,770,790,820,850,880,910,940,980,1020,1060,1100}, EAST={390,430,470,500,530,560,580,600,630,660,690,730,770,810,840,870,900,920,940,970,1000,1030,1060,1100};
     static Wait estimate(String line,String direction,Instant ready,int fallback,String first){
         return estimate(line,direction,ready,fallback,first,HubTime.on(line,direction,ready.atZone(Planner.ZONE).toLocalDate()));
     }
     static Wait estimate(String line,String direction,Instant ready,int fallback,String first,HubTime hub){
         if(Coaches.paid(line)) return Coaches.routes.get(line).next(ready);
+        if(hub==null && !line.equals("镇江·606路") && !line.equals("宣城·狸高毗邻1路")
+                && !line.equals("扬州·仪征99路") && !line.equals("扬州·1路")) {
+            if(line.equals("D13路"))return new Wait(990,"参考班距约 33 分钟");
+            if(line.equals("滁州·来安N06路"))return new Wait(900,"按约 30 分钟班距估算");
+            return fallback==360?DEFAULT_BUS_WAIT:new Wait(fallback,"候车估算");
+        }
         var local=ready.atZone(Planner.ZONE);
         if(hub!=null)return hub.next(local.toLocalTime(),first,fallback);
         int minute=local.getHour()*60+local.getMinute();
@@ -44,8 +51,6 @@ final class BorderBus {
         }
         if(line.equals("扬州·1路") && minute<17*60+30)
             return new Wait(300,"白天参考班距约 10 分钟");
-        if(line.equals("D13路"))return new Wait(990,"参考班距约 33 分钟");
-        if(line.equals("滁州·来安N06路"))return new Wait(900,"按约 30 分钟班距估算");
         return new Wait(fallback,"候车估算");
     }
 }

@@ -46,6 +46,17 @@ record TravelDay(String label, String sampleGroup) {
         return EXCEPTIONS.getOrDefault(date, regular);
     }
 
+    private static final long FIRST_DAY=LocalDate.of(2026,1,1).toEpochDay();
+    private static final java.util.BitSet WORK_DAYS=new java.util.BitSet();
+    static {
+        for(int i=0;i<730;i++) WORK_DAYS.set(i,of(LocalDate.ofEpochDay(FIRST_DAY+i)).working());
+    }
+    static boolean workingOn(long epochDay) {
+        long delta=epochDay-FIRST_DAY;
+        if(delta>=0 && delta<730)return WORK_DAYS.get((int)delta);
+        return Math.floorMod(epochDay+3,7)<5; // 1970-01-01 was Thursday
+    }
+
     boolean working() { return sampleGroup.equals("work"); }
     boolean holiday() { return !working() && !sampleGroup.equals("weekend"); }
 

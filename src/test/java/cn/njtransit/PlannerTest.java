@@ -127,4 +127,21 @@ class PlannerTest {
         assertTrue(legs.getLast().schematic());
         assertEquals(3,legs.size());assertEquals("宁工新寓",legs.get(1).direction());assertEquals("B",legs.getLast().to());
     }
+    @Test void aSlowerArrivalCanBeTheOnlyOneWithinTheWalkLimit() {
+        var front=new java.util.ArrayList<LocalNetwork.Label>();
+        LocalNetwork.addArrival(front,new LocalNetwork.Label(null,null,1200,900));
+        LocalNetwork.addArrival(front,new LocalNetwork.Label(null,null,1500,500));
+        LocalNetwork.addArrival(front,new LocalNetwork.Label(null,null,1380,300));
+        LocalNetwork.addArrival(front,new LocalNetwork.Label(null,null,1400,750));
+        assertEquals(2,front.size());
+        assertEquals(List.of(1380),front.stream().filter(l->l.walked()+400<=1000)
+                .map(LocalNetwork.Label::seconds).toList());
+    }
+
+    @Test void primitiveDayIndexMatchesCalendarIncludingUnknownYears() {
+        for(int i=0;i<1500;i++) {
+            var date=LocalDate.of(2025,1,1).plusDays(i);
+            assertEquals(TravelDay.of(date).working(),TravelDay.workingOn(date.toEpochDay()));
+        }
+    }
 }

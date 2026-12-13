@@ -19,13 +19,15 @@ final class Coaches {
             return List.copyOf(result);
         }
 
-        List<CoachCalendar.Trip> departures(LocalDate date) {
+        List<CoachCalendar.Trip> departures(LocalDate date,CoachCalendar calendar) {
             return airportTable() ? airportTrips.get(line) : calendar.departures(this, date);
         }
 
-        BorderBus.Wait next(Instant ready) {
+        BorderBus.Wait next(Instant ready) { return next(ready,calendar); }
+
+        BorderBus.Wait next(Instant ready,CoachCalendar calendar) {
             var at = ready.atZone(Planner.ZONE);
-            var trips = departures(at.toLocalDate());
+            var trips = departures(at.toLocalDate(),calendar);
             for (var trip : trips) {
                 var board = at.toLocalDate().atTime(trip.time()).atZone(Planner.ZONE).toInstant();
                 if (board.isBefore(ready.plusSeconds(ENTRY_SECONDS))) continue;

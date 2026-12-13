@@ -11,7 +11,10 @@ class Api {
     private final TransitService service;
     private final Amap amap;
     private final LocalNetwork network;
-    Api(TransitService service,Amap amap,LocalNetwork network) { this.service=service; this.amap=amap; this.network=network; }
+    private final CalendarStore calendars;
+    @org.springframework.beans.factory.annotation.Value("${transit.demo:false}") private boolean demo;
+    Api(TransitService service,Amap amap,LocalNetwork network,CalendarStore calendars) {
+        this.calendars=calendars; this.service=service; this.amap=amap; this.network=network; }
     @GetMapping("/map/stops")
     java.util.List<LocalNetwork.MapStop> mapStops(@RequestParam double lng,@RequestParam double lat,@RequestParam(defaultValue="1800") int radius) {
         return network.around(lng,lat,radius);
@@ -20,8 +23,14 @@ class Api {
     @GetMapping("/map/names")
     java.util.List<String> suggest(@RequestParam String q) {return network.suggest(q);}
 
+    @GetMapping(value="/map/names",params="details=true")
+    java.util.List<PlaceIndex.Suggestion> suggestions(@RequestParam String q) {
+        return network.suggestions(q);
+    }
+
     @GetMapping("/status")
-    Map<String,Object> status() { return Map.of("status","UP","version","v1.1","cityRoutingConfigured",amap.configured(),"city","南京"); }
+    Map<String,Object> status() { return Map.of("status","UP","version","v1.2.1","cityRoutingConfigured",!demo && amap.configured(),"city","南京",
+            "demo",demo,"coachDates",calendars.snapshot().dates(),"coachRefreshFailed",calendars.failed()); }
 
     @GetMapping("/routes")
     ResponseEntity<Model.Result> routes(@RequestParam(defaultValue="明故宫") String origin,
@@ -30,6 +39,11 @@ class Api {
             @RequestParam(defaultValue="fast") String preference) {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())
                 .body(service.plan(origin.strip(),destination.strip(),mode,departure,maxWalk,preference));
+    }
+
+    @ExceptionHandler(SearchBusy.class)
+    ResponseEntity<Map<String,String>> busy(SearchBusy e) {
+        return ResponseEntity.status(503).header("Retry-After","1").body(Map.of("message",e.getMessage()));
     }
 
     @ExceptionHandler({IllegalArgumentException.class,MissingKey.class,ProviderError.class,CompletionException.class})

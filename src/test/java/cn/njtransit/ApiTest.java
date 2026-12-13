@@ -8,7 +8,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-@SpringBootTest(properties="transit.amap-key=") @AutoConfigureMockMvc
+@SpringBootTest(properties={"transit.amap-key=","transit.mysql-url=","transit.coachCalendar=","transit.history-file=target/test-empty.jsonl"}) @AutoConfigureMockMvc
 class ApiTest {
     @Autowired MockMvc mvc;
     @Test void forecastFromMapHasRequestedDeparture() throws Exception {
@@ -59,5 +59,46 @@ class ApiTest {
         mvc.perform(get("/api/routes").param("maxWalk","-1")).andExpect(status().isBadRequest());
         mvc.perform(get("/api/routes").param("mode","forecast").param("departure","2030-05-06T08:10")
                 .param("origin","wgs:10,30")).andExpect(status().isBadRequest());
+    }
+    @Autowired LocalNetwork network;
+
+    @Test void duplicatePlaceNamesAreSelectableWithoutSilentlyOverwriting() throws Exception {
+        var options=network.suggest("扬州·人民医院").stream().filter(v->v.startsWith("扬州·人民医院（")).toList();
+        org.junit.jupiter.api.Assertions.assertEquals(3,options.size());
+        var ids=network.suggestions("扬州·人民医院").stream().limit(3).map(PlaceIndex.Suggestion::id).toList();
+        org.junit.jupiter.api.Assertions.assertEquals(3,ids.stream().distinct().count());
+        org.junit.jupiter.api.Assertions.assertTrue(ids.stream().allMatch(id->id.startsWith("stop:") && network.canResolve(id)));
+        mvc.perform(get("/api/map/names").param("q","扬州·人民医院").param("details","true"))
+            .andExpect(status().isOk()).andExpect(jsonPath("$[0].id").value(ids.getFirst()));
+        for(var suggestion:options) {
+            org.junit.jupiter.api.Assertions.assertTrue(network.canResolve(suggestion));
+            org.junit.jupiter.api.Assertions.assertTrue(network.requiresLocal(suggestion));
+        }
+        mvc.perform(get("/api/routes").param("origin","扬州·人民医院").param("mode","forecast")
+                .param("departure","2030-05-06T08:00"))
+            .andExpect(status().isBadRequest()).andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("同名")));
+        mvc.perform(get("/api/status")).andExpect(jsonPath("$.coachDates").isArray())
+                .andExpect(jsonPath("$.demo").value(false));
+    }
+
+    @Test void offlineFallbackUsesLocalGeometryAndRejectsUnconvertibleCoordinates(
+            @org.junit.jupiter.api.io.TempDir java.nio.file.Path dir) throws Exception {
+        var h=new History(new com.fasterxml.jackson.databind.ObjectMapper(),dir.resolve("unused").toString());
+        var amap=new Amap(null,"test") {
+            @Override Model.Point locate(String q) {throw new ProviderError("unavailable");}
+        };
+        var feeds=new Feeds(null,amap) {
+            @Override java.util.List<java.time.Instant> arrivals(Model.BusKey key,java.time.Instant t) {return java.util.List.of();}
+        };
+        var service=new TransitService(amap,feeds,java.time.Clock.fixed(Corridor.REPLAY,Planner.ZONE),false,
+                new Forecast(h),network,h);
+        try {
+            var result=service.plan("明故宫","总统府","live","",3000,"fast");
+            org.junit.jupiter.api.Assertions.assertEquals("WGS84",result.crs());
+            org.junit.jupiter.api.Assertions.assertFalse(result.routes().isEmpty());
+            org.junit.jupiter.api.Assertions.assertTrue(result.notes().stream().anyMatch(n->n.contains("改用本地")));
+            org.junit.jupiter.api.Assertions.assertThrows(ProviderError.class,()->
+                    service.plan("118.813,32.040","118.791,32.045","live","",3000,"fast"));
+        } finally { service.close(); h.close(); }
     }
 }

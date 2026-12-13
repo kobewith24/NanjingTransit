@@ -40,10 +40,13 @@ class Forecast {
     static int busSeconds(int base, Instant board,String city) {
         double left=base;
         int elapsed=0;
+        // Only the current hour changes in the loop. Read the zone offset once per boarding.
+        long local=board.getEpochSecond()+Planner.ZONE.getRules().getOffset(board).getTotalSeconds();
         while(left>0) {
-            var time=board.plusSeconds(elapsed).atZone(Planner.ZONE);
-            double factor=RoadProfile.factor(city,TravelDay.of(time.toLocalDate()).working(),time.getHour());
-            int untilNext=3600-time.getMinute()*60-time.getSecond();
+            long time=local+elapsed;
+            int second=Math.floorMod(time,86400);
+            double factor=RoadProfile.factor(city,TravelDay.workingOn(Math.floorDiv(time,86400)),second/3600);
+            int untilNext=3600-second%3600;
             if(left*factor<=untilNext) return elapsed+(int)Math.round(left*factor);
             left-=untilNext/factor;
             elapsed+=untilNext;

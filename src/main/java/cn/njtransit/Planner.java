@@ -17,6 +17,11 @@ final class Planner {
     }
     static List<Option> rank(List<Candidate> candidates,Instant now,Map<BusKey,List<Instant>> arrivals,Map<Leg,Road> roads,
                              int maxWalk,String preference,Forecast forecast,Instant cutoff,boolean localRoad) {
+        return rank(candidates,now,arrivals,roads,maxWalk,preference,forecast,cutoff,localRoad,Coaches.calendar);
+    }
+
+    static List<Option> rank(List<Candidate> candidates,Instant now,Map<BusKey,List<Instant>> arrivals,Map<Leg,Road> roads,
+                             int maxWalk,String preference,Forecast forecast,Instant cutoff,boolean localRoad,CoachCalendar calendar) {
         Comparator<Option> byTime = Comparator.comparingInt(Option::seconds).thenComparingInt(Option::transfers);
         Comparator<Option> sort = switch (preference) {
             case "walk" -> Comparator.comparingInt(Option::walkMeters).thenComparing(byTime);
@@ -25,7 +30,7 @@ final class Planner {
         };
         Map<String, Option> options = new LinkedHashMap<>();
         for (Candidate candidate : candidates) {
-            Option option = evaluate(candidate, now, arrivals, roads,forecast,cutoff,localRoad);
+            Option option = evaluate(candidate, now, arrivals, roads,forecast,cutoff,localRoad,calendar);
             if (option == null || option.walkMeters() > maxWalk) continue;
             String identity = candidate.legs().stream().map(l -> l.mode()+"/"+l.line()+"/"+l.from()+"/"+l.to())
                     .reduce("", (a,b) -> a+"|"+b);
@@ -80,7 +85,7 @@ final class Planner {
         return from ? a.shape().getFirst().equals(b.shape().getFirst()) : a.shape().getLast().equals(b.shape().getLast());
     }
 
-    private static Option evaluate(Candidate c, Instant start, Map<BusKey,List<Instant>> arrivals, Map<Leg,Road> roads,Forecast forecast,Instant cutoff,boolean localRoad) {
+    private static Option evaluate(Candidate c, Instant start, Map<BusKey,List<Instant>> arrivals, Map<Leg,Road> roads,Forecast forecast,Instant cutoff,boolean localRoad,CoachCalendar calendar) {
         if (c.legs().isEmpty() || c.returnsToStop()) return null;
         Instant cursor = start;
         List<Step> steps = new ArrayList<>();
@@ -113,7 +118,7 @@ final class Planner {
                 walked += leg.meters();
             } else if (Coaches.paid(leg.line())) {
                 boardings++;
-                var next=Coaches.routes.get(leg.line()).next(cursor);
+                var next=Coaches.routes.get(leg.line()).next(cursor,calendar);
                 if(next.seconds()<0)return null;
                 board=cursor.plusSeconds(next.seconds()).truncatedTo(java.time.temporal.ChronoUnit.SECONDS);
                 wait=next.note();
@@ -170,28 +175,38 @@ final class Planner {
             if(leg.line().equals("扬州·仪征99路") && duration==leg.seconds())ride="参考 2025 年单次乘车记录 · 分段和反向估算";
             if (operating != null && !operating.withinWindow(board,leg.offsetSeconds())) return null;
             Instant end = board.plusSeconds(duration);
+            int waiting=Math.toIntExact(Duration.between(cursor,board).toSeconds());
             steps.add(new Step(leg.mode(), leg.line(), leg.from(), leg.to(), leg.direction(), leg.meters(),
-                    board, end, Math.toIntExact(Duration.between(cursor, board).toSeconds()), wait, ride, leg.shape(), leg.schematic(),leg.portals()));
+                    board, end, waiting, wait, ride, leg.shape(), leg.schematic(),leg.portals(),
+                    Step.connection(leg.line(),board,waiting,calendar)));
             cursor = end;
         }
         return new Option(Math.toIntExact(Duration.between(start,cursor).toSeconds()), walked,
                 Math.max(0,boardings-1),cursor,List.copyOf(steps));
     }
 
-    private static final java.util.regex.Pattern HHMM=java.util.regex.Pattern.compile("[0-2][0-9]:?[0-5][0-9]");
     static boolean inService(Instant at, String first, String last) {
-        LocalTime t = at.atZone(ZONE).toLocalTime();
-        int m = t.getHour()*60 + t.getMinute();
+        return inService(at.atZone(ZONE).toLocalTime().toSecondOfDay()/60,first,last);
+    }
+
+    static boolean inService(int m,String first,String last) {
         boolean hasFirst = validClock(first), hasLast = validClock(last);
         if (!hasFirst || !hasLast)
-            return !night(at) && (!hasFirst || m >= minute(first)) && (!hasLast || m <= minute(last));
+            return m>=360 && m<1260 && (!hasFirst || m >= minute(first)) && (!hasLast || m <= minute(last));
         int a = minute(first), b = minute(last);
         if (a == b) return m == a % 1440;
         if (b >= 1440) return m >= a || m <= b-1440;
         return a < b ? m >= a && m <= b : m >= a || m <= b;
     }
     static boolean validClock(String value) {
-        return value != null && HHMM.matcher(value).matches();
+        if (value==null) return false;
+        int n=value.length();
+        if(n!=4 && (n!=5 || value.charAt(2)!=':'))return false;
+        return digit(value.charAt(0),'2') && digit(value.charAt(1),'9')
+                && digit(value.charAt(n-2),'5') && digit(value.charAt(n-1),'9');
+    }
+    private static boolean digit(char c,char maximum) {
+        return c>='0' && c<=maximum;
     }
     static boolean night(Instant at) {
         int hour = at.atZone(ZONE).getHour();

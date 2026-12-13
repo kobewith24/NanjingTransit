@@ -65,8 +65,8 @@ def refresh(calendar):
                 raise ValueError(f"Invalid fare for {line}")
             key = day.isoformat(), line, departure
             trips[key] = min(price, trips.get(key, price))
-        if not trips:
-            raise ValueError(f"No matched station pairs at {url}")
+        if not trips or page_dates != {key[0] for key in trips}:
+            raise ValueError(f"Missing matched station pairs for one or more page dates at {url}")
         # Replace that page's complete snapshot for the dates it actually returned.
         rows = [r for r in rows if not (r[5] == url and r[0] in page_dates)]
         rows.extend([*k, str(price), today.isoformat(), url] for k, price in trips.items())

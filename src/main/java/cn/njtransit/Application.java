@@ -5,6 +5,7 @@ import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.context.annotation.Bean;
 
+@org.springframework.scheduling.annotation.EnableScheduling
 @SpringBootApplication
 public class Application {
     public static void main(String[] args) {
@@ -12,5 +13,7 @@ public class Application {
     }
 
     @Bean
-    Clock clock() { return Clock.systemUTC(); }
+    Clock clock(@org.springframework.beans.factory.annotation.Value("${transit.demo:false}") boolean demo) {
+        return demo ? Clock.fixed(java.time.Instant.parse("2026-12-07T00:00:00Z"),Planner.ZONE) : Clock.systemUTC();
+    }
 }
