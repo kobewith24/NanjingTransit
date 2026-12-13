@@ -21,8 +21,10 @@ class Remote {
     private final ObjectMapper json;
     private final String busToken=Objects.toString(System.getenv("APIZERO_KEY"),"").strip();
     private final HttpClient http=HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(2)).build();
+    private final HttpClient railHttp=railClient();
     private final ExecutorService loaders=Executors.newVirtualThreadPerTaskExecutor();
     private final Semaphore bus, route, traffic;
+    private final Semaphore rail=new Semaphore(2);
     private final MeterRegistry metrics;
     private record Key(URI uri, int ttl) {}
     private final Cache<Key,JsonNode> cache;
@@ -47,7 +49,30 @@ class Remote {
         metrics.gauge("transit.remote.inflight",pending,Map::size);
     }
 
-    @PreDestroy void close() { loaders.shutdownNow(); http.shutdownNow(); }
+    // Some Windows JDK distributions do not ship the CFCA root used by 12306.
+    // Honor an explicit JSSE trust store. Never disable PKIX or host verification.
+    private HttpClient railClient() {
+        if(!System.getProperty("os.name","").startsWith("Windows")
+                || System.getProperty("javax.net.ssl.trustStore")!=null) return http;
+        try {
+            var roots=java.security.KeyStore.getInstance("Windows-ROOT");
+            roots.load(null,null);
+            var tm=javax.net.ssl.TrustManagerFactory.getInstance(javax.net.ssl.TrustManagerFactory.getDefaultAlgorithm());
+            tm.init(roots);
+            var context=javax.net.ssl.SSLContext.getInstance("TLS");
+            context.init(null,tm.getTrustManagers(),null);
+            return HttpClient.newBuilder().sslContext(context).connectTimeout(Duration.ofSeconds(2)).build();
+        } catch(java.security.GeneralSecurityException | java.io.IOException ex) {
+            org.slf4j.LoggerFactory.getLogger(Remote.class).warn("无法加载系统证书，铁路查询使用 JVM 默认信任库");
+            return http;
+        }
+    }
+
+    @PreDestroy void close() {
+        loaders.shutdownNow();
+        if(railHttp!=http)railHttp.shutdownNow();
+        http.shutdownNow();
+    }
 
     JsonNode get(String endpoint, Map<String,String> params, int ttl) {
         String query=params.entrySet().stream().sorted(Map.Entry.comparingByKey())
@@ -79,9 +104,10 @@ class Remote {
     }
 
     private void load(Key key, CompletableFuture<JsonNode> future) {
-        Semaphore limit="v1.apizero.cn".equals(key.uri().getHost())?bus:
+        Semaphore limit="kyfw.12306.cn".equals(key.uri().getHost())?rail:
+                "v1.apizero.cn".equals(key.uri().getHost())?bus:
                 key.uri().getPath().contains("/traffic/")?traffic:route;
-        String source=limit==bus?"bus":limit==traffic?"road":"amap";
+        String source=limit==rail?"rail":limit==bus?"bus":limit==traffic?"road":"amap";
         try {
             // A previous leader may have published between getIfPresent and putIfAbsent.
             var data=cache.getIfPresent(key);
@@ -91,7 +117,8 @@ class Remote {
                 try {
                     data=metrics.timer("transit.remote.duration","source",source).record(()->request(key.uri()));
                 } finally { limit.release(); }
-                boolean success=limit==bus?data.path("code").asInt(-1)==0 && data.path("data").isObject()
+                boolean success=limit==rail?data.path("status").asBoolean() && data.path("data").isArray()
+                        :limit==bus?data.path("code").asInt(-1)==0 && data.path("data").isObject()
                         :"1".equals(data.path("status").asText());
                 if(success && key.ttl()>0) cache.put(key,data);
                 if(!success) metrics.counter("transit.remote.failure","source",source).increment();
@@ -109,9 +136,11 @@ class Remote {
     JsonNode request(URI uri) {
         try {
             var builder=HttpRequest.newBuilder(uri).timeout(Duration.ofSeconds(4));
+            if("kyfw.12306.cn".equals(uri.getHost())) builder.header("Accept","application/json");
             if("v1.apizero.cn".equals(uri.getHost()) && !busToken.isEmpty())
                 builder.header("Authorization","Bearer "+busToken);
-            var response=http.send(builder.GET().build(),HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+            var client="kyfw.12306.cn".equals(uri.getHost())?railHttp:http;
+            var response=client.send(builder.GET().build(),HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
             if(response.statusCode()!=200) throw new ProviderError("上游 HTTP "+response.statusCode());
             JsonNode data=json.readTree(response.body());
             if(data==null || !data.isObject()) throw new ProviderError("上游返回格式异常");

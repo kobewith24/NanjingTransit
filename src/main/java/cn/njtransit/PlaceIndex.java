@@ -55,6 +55,11 @@ final class PlaceIndex {
         places.put("南京城墙景区售票处（玄武门）",new Point(118.78219,32.07291));
         places.put("南京城墙景区售票处（台城）",new Point(118.79145,32.06445));
         places.put("总统府",new Point(118.7907,32.0452));
+        for(var station:RailStation.ALL.values()) {
+            places.put(station.choice(),station.point());
+            places.putIfAbsent(station.label(),station.point());
+            places.putIfAbsent(station.city()+"·"+station.label(),station.point());
+        }
         places.forEach((label,point)->{
             String normalized=normalize(label);
             search.add(new Entry(label,normalized));
@@ -90,7 +95,7 @@ final class PlaceIndex {
 
     boolean requiresLocal(String input) {
         String label=input.startsWith("南京·")?input.substring(3):input;
-        return input.startsWith("wgs:") || input.startsWith("stop:") || refs.containsKey(label)
+        return label.endsWith("（国铁）") || input.startsWith("wgs:") || input.startsWith("stop:") || refs.containsKey(label)
                 || (!places.containsKey(label) && choices.containsKey(normalize(label)));
     }
 

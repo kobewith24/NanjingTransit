@@ -1,20 +1,33 @@
 # 南京通勤 · NanjingTransit
 
-**当前版本 v1.2.1** · [升级前的 v1.0 备份](https://github.com/kobewith24/NanjingTransit/tree/v1.0)
+**当前版本 v1.3.0** · [Java 后端设计与性能实测](docs/backend.md) · [铁路时刻接口](#铁路时刻接口)
 
-给定起点、终点和出发时间，比较南京及周边六市的公共交通路线。规划器把步行、公交、地铁和需单独购票的城际班车连起来，逐段计算到站时间，检查能否赶上下一班车。
+从扬州市图书馆去南京总统府，坐高铁、动车还是城际客车更快？南京通勤把两端的公交、地铁和步行也算进去，按出发时间比较整段行程。
 
-**覆盖城市**　南京、扬州、镇江、常州、滁州、马鞍山、宣城  
+**覆盖城市**　南京、扬州、镇江、常州、滁州、马鞍山、宣城
+
 **技术栈**　Java 21 · Spring Boot 3.5 · Caffeine · Micrometer · MyBatis / MySQL（可选） · Maven · JavaScript · MapLibre GL JS · Leaflet
 
-![南京通勤 v1.2.1 指定时间预测，2026 年 12 月 14 日 15:44 从扬州市图书馆出发前往南京总统府](docs/route-query-v1.2.1.jpg)
+![南京通勤 v1.3.0 联合规划，扬州市图书馆到南京总统府，紫色为铁路区间](docs/route-query-v1.3.0.jpg)
 
-从扬州市图书馆到南京总统府，出发时间只差 10 分钟，预计到达时间相差 50 分钟。按 2026 年 12 月 14 日的班表，**15:44** 出发可赶上 **16:20** 的客车，预计 **18:35** 到达。若 **15:54** 出发，首选方案改乘 **17:10** 的客车，预计 **19:25** 到达。
+**同一时间出发，铁路方案预计早到约 33 分钟。** 以 2026 年 12 月 14 日 15:44 出发、步行上限 5 公里、优先最早到达为例，首选方案先坐扬州 1 路，步行至扬州站，再乘 C3868 到南京站，换地铁 3 号线到大行宫，最后步行至总统府。
+
+| 选择 | 城际区间 | 预计到达总统府 | 全程耗时 |
+| --- | --- | ---: | ---: |
+| 跨市时一起比较 | 扬州站 16:45 → 南京站 17:35，C3868 | 18:02 | 约 138 分钟 |
+| 不乘国铁 | 扬州西站 16:20 → 南京汽车客运南站 18:00，城际客车 | 18:35 | 约 171 分钟 |
 
 <details>
-<summary>查看方案 1 的路线详情（扬州 1 路 → 扬州西至南京南客车 → 南京地铁 3 号线）</summary>
+<summary>查看 C3868 的接驳余量和当日同站车次</summary>
 
-![南京通勤 v1.2.1 路线详情，预计全程 171 分钟，换乘 2 次，步行约 1.1 公里](docs/route-preview.jpg)
+![南京通勤 v1.3.0 路线详情，站间时刻表高亮选中车次，预留进站 30 分钟后余 8 分钟](docs/route-preview.jpg)
+
+</details>
+
+<details>
+<summary>查看南京南站至常州北站的高铁直达示例</summary>
+
+![南京通勤 v1.3.0 高铁查询，南京南站发车的 G7431 于 10:02 到达常州北站，预留出站后为 10:07](docs/rail-highspeed-v1.3.0.jpg)
 
 </details>
 
@@ -26,7 +39,7 @@
 git clone https://github.com/kobewith24/NanjingTransit.git
 cd NanjingTransit
 mvn package
-java -Xmx1536m -jar target/nanjing-transit-1.2.1.jar
+java -Xmx1536m -jar target/nanjing-transit-1.3.0.jar
 ```
 
 Windows 用户也可以在项目目录运行 `.\run.ps1`。脚本在缺少 JAR 时自动构建。修改源码后先停止旧进程，再运行 `mvn package`。
@@ -35,25 +48,19 @@ Windows 用户也可以在项目目录运行 `.\run.ps1`。脚本在缺少 JAR �
 
 ## 试一条路线
 
-**历史演示**　在项目根目录运行 `.\run.ps1 -Demo`，或者执行下面的命令。打开页面后会自动计算 2026-12-08 15:44 的「扬州市图书馆 → 总统府」。要复现上图，将出发日期改为 `2026-12-14`，保留 `15:44`、最早到达和 5 公里步行上限，点击地图下方的「方案 1 详情」。
+**普通查询**　输入「扬州市图书馆」和「总统府」，或从地图选点。实时模式使用当前时间。指定时间预测可以选择未来日期。高铁 / 动车默认选中「跨市时一起比较」，也可以切换为「只看含国铁的方案」或「不乘国铁」。
 
-演示模式固定时钟，使用内置班表，禁用实时查询、观测读写和外部售票采集。地图底图仍需网络。演示数据不能用来安排当日出行。
+选中地图上方的方案，点击「当日班次」可展开这两个火车站之间的时刻表。紫色高亮当前车次。进站预留、剩余时间和出站耗时分别展示。需要乘车时，请到[铁路 12306](https://www.12306.cn/index/) 核实开行、余票和检票要求。
+
+**历史演示**　在项目根目录运行 `.\run.ps1 -Demo`，或执行下方命令。网页自动载入上图的出发时间和地点。此模式使用内置班表，禁用实时查询、观测读写及外部时刻查询。演示页标为「归档时刻」，地图底图仍需联网。
 
 ```sh
-java -Xmx1536m -jar target/nanjing-transit-1.2.1.jar --spring.profiles.active=demo
+java -Xmx1536m -jar target/nanjing-transit-1.3.0.jar --spring.profiles.active=demo
 ```
-
-**普通查询**　正常启动后，按以下步骤操作。
-
-1. 选择「指定时间预测」，选一个未来日期的 15:44。可以通过 [服务状态](http://127.0.0.1:8765/api/status) 中的 `coachDates` 查看已收录的乘车日。缺少售票记录时，仍会搜索公交、轨道及常规机场班车。
-2. 输入「扬州市图书馆」和「总统府」，也可以在地图选点并拖动图钉。
-3. 选择「最早到达」，步行上限设为 5 公里，点击「查询路线」。
-4. 悬停方案或地图线路查看详情，点击方案固定侧栏，按 `Esc` 返回。标有「票」的方案需要另购车票。
-
-方案标签显示预计到达时刻和换乘次数。购票段显示预留 10 分钟进站后的余量、同方向下一班或末班提示，以及售票来源。地图按线路区分地铁颜色，公交用双线，步行用虚线，并标出乘降、换乘站和已知出入口。
 
 ## Java 后端实现
 
+- **铁路换乘**　按电报码区分具体车站。用发车顺序列出当日班次，按到达顺序筛选能赶上的列车。用实时接驳数据重新核算进站余量，错过原班次后重选车次。
 - **本地算路**　多源 A* 计算步行接驳。线路倒排索引和 BitSet 限制每轮扫描范围，末段接驳同时保留到达时间和累计步行量互有优势的候选。
 - **实时数据**　虚拟线程并发查询，按供应商独立限流。Caffeine 按接口时效淘汰缓存，同一请求共享一次未完成的加载。单个调用方超时不会取消其他用户等待的同一份数据。
 - **历史预测**　默认使用 JSONL。可切换 MyBatis、HikariCP 和 MySQL 8 的事务批量写入。按线路、方向、站点、小时与日期类型建立日级索引，查询时只遍历匹配区间。
@@ -63,11 +70,11 @@ java -Xmx1536m -jar target/nanjing-transit-1.2.1.jar --spring.profiles.active=de
 
 | 查询方式 | 采用的数据 |
 | --- | --- |
-| 实时查询 | 以当前时间出发，匹配公交站点、方向和到站预报。有授权时可使用高德路线与路速。缺少预报时显示估算依据，可选每分钟刷新。 |
-| 指定时间预测 | 使用本地线网、分时道路指数、班表及已积累的历史观测。区分工作日、周末、节假日和调休补班，逐段更新预计上车时间。 |
+| 实时查询 | 以当前时间出发，匹配公交站点、方向和到站预报，查询当天铁路时刻。有授权时可使用高德路线与路速。缺少预报时显示估算依据，可选每分钟刷新。 |
+| 指定时间预测 | 使用对应乘车日的 12306 时刻、本地线网、分时道路指数、班表及已积累的历史观测。区分工作日、周末、节假日和调休补班，逐段更新预计上车时间。 |
 
 - **步行接驳** 使用 OpenStreetMap 有向路网和多源 A* 搜索，结合地铁出入口计算绕行距离。首尾短于 50 米的接驳略去，中途换乘保留。缺少内部道路或通道资料时标注估算。
-- **换乘搜索** 按乘车段数逐轮扩展。同城通常最多 4 段，直线距离超过 20 公里时最多 6 段，跨市最多 9 段。城际班车至少预留 10 分钟进站，错过末班不跨夜续乘。
+- **换乘搜索** 按乘车段数逐轮扩展。同城通常最多 4 段，直线距离超过 20 公里时最多 6 段，跨市最多 9 段。城际客车预留 10 分钟进站，国铁默认预留 30 分钟进站、5 分钟出站。预留时间是规划估计。允许列车跨午夜到达，不把其他日期的班次当成当日末班。
 - **排序** 可选最早到达、步行最少或换乘最少。同一班公交的各站共用始发时刻，剔除返回已经到过的换乘点或终点的绕行后，按所选条件取前 5 条。优先步行最少时，能节省步行的绕行方案也参与比较。
 - **夜间查询** 北京时间 21:00 至次日 06:00，首末班不完整的线路需要本站同方向的实时到站依据，默认班距不能证明仍在运营。跨午夜班次按运营日判断。夜间可在当前行程与清晨出发方案之间切换，清晨行程按实际离开起点计时。
 - **历史估算** 实时查询产生的可用预报和路况快照默认异步写入本地 `data/observations.jsonl`。按线路、方向、站点、小时和日期类型匹配，至少覆盖 3 天后，先取每日中位数，再跨日期取中位数。观测文件不随仓库分发。
@@ -78,6 +85,7 @@ java -Xmx1536m -jar target/nanjing-transit-1.2.1.jar --spring.profiles.active=de
 | --- | --- |
 | [七市公交站序](src/main/resources/static/region-bus.tsv) | 5,263 条定向站序，含往返与区间车，主要来自 2025 年线网 |
 | [枢纽班次](src/main/resources/static/hub-times.tsv) | 1,701 个方向有常规参考，其中 535 个有逐班表。另有 215 个方向可按[季节或运营日](src/main/resources/static/service-calendar.tsv)匹配，18 个方向因适用条件待核实暂缓推荐 |
+| [铁路区间快照](src/main/resources/static/rail-calendar.tsv) | 2026-12-14 有 1,460 条 G、D、C 区间，涉及七市 20 座车站、36 个城市方向。按车次和上下车站对计数 |
 | [城际发车记录](src/main/resources/static/coaches.tsv) | 基础档案含 26 组上下车点、149 条记录。新增[按乘车日的售票班表](src/main/resources/static/coach-calendar.tsv)，2026-12-08 有 107 条记录，2026-12-14 有 102 条记录，各覆盖 21 个方向 |
 | [分时路况](src/main/resources/static/region-roads.tsv) | 南京、扬州、镇江、常州的主城区道路指数，取 2026 年 11 月 26 日至 12 月 6 日与 2025 年同期参考值 |
 | [运营变更](src/main/resources/static/service-notices.tsv) | 16 条规则，含撤号、施工停运、改约车和撤站。已知失效的旧站序先剔除，再比较路线 |
@@ -86,7 +94,7 @@ java -Xmx1536m -jar target/nanjing-transit-1.2.1.jar --spring.profiles.active=de
 
 按线路归属统计，有公开班表、首末班或班距参考的 1,916 个方向分布在南京（606）、扬州（259）、镇江（285）、常州（383）、滁州（163）、马鞍山（98）和宣城（122）。同一方向只计一次。实际出行还要检查运营日与变更公告。
 
-**两种模式按北京时间的实际上车日期匹配城际售票记录。** 销售页覆盖其他日期时不会沿用其发车时间。机场常规班表单独显示来源日期与乘车条件。宁马 S2 在普通车之外加入五站快车，双向 09:00–16:00 整点发车，工作日另含太白往西善桥的 07:09。两端发车采用[南京市政府公布的运营安排](https://www.nanjing.gov.cn/hdjl/hygq/202604/t20260422_5828019.html)，中途时刻与车程按站距估算。 票价、余票、临时停运及机场班车乘车资格需要向运营方确认。滁州、马鞍山、宣城缺少同口径分时路速。预测精度尚未经独立乘车记录验证。线网缺口、步行上限及搜索范围都会影响结果，暂不含国铁。
+**两种模式按北京时间的实际上车日期匹配城际售票记录。** 销售页覆盖其他日期时不会沿用其发车时间。机场常规班表单独显示来源日期与乘车条件。宁马 S2 在普通车之外加入五站快车，双向 09:00–16:00 整点发车，工作日另含太白往西善桥的 07:09。两端发车采用[南京市政府公布的运营安排](https://www.nanjing.gov.cn/hdjl/hygq/202604/t20260422_5828019.html)，中途时刻与车程按站距估算。 票价、余票、临时停运及机场班车乘车资格需要向运营方确认。滁州、马鞍山、宣城缺少同口径分时路速。预测精度尚未经独立乘车记录验证。线网缺口、步行上限及搜索范围都会影响结果。国铁目前支持[已映射车站](src/main/resources/network/rail-stations.tsv)之间的一段跨市直达列车及两端接驳，不含铁路中转、同城国铁和普速列车。紫色铁路轨迹由 OSM 数据推算，用于展示大致走向。
 
 润扬城际旅游专线采用 2026 年 9 月调整后的双向 21 站，途经镇江和平路。两端发车时刻采用公开班表参考。新北门桥始发方向的逐班表仅列周一至周四及周六、周日，周五的该方向暂缓推荐。站间车程与中途到站时间为估算。[站序调整](https://www.sina.cn/news/detail/5347686350849792.html) · [扬州端时刻来源](https://www.modiauto.com.cn/cx/bus_67348.html)
 
@@ -99,6 +107,9 @@ java -Xmx1536m -jar target/nanjing-transit-1.2.1.jar --spring.profiles.active=de
 | 环境变量 | 用途 |
 | --- | --- |
 | `PORT` | 本机端口，默认 `8765` |
+| `TRANSIT_RAIL_ONLINE` | 默认 `true`，按需向 12306 查询。设为 `false` 仅使用乘车日匹配的内置时刻 |
+| `TRANSIT_RAIL_ENTRY_MINUTES` | 进站预留，默认 30 分钟，可设 1–120 |
+| `TRANSIT_RAIL_EXIT_MINUTES` | 出站预留，默认 5 分钟，可设 1–60 |
 | `AMAP_JS_KEY`、`AMAP_JS_CODE` | 高德 JS API 地图与逆地理编码，需配置域名白名单。安全码由服务端代理附加。 |
 | `AMAP_WEB_KEY` | 实时模式使用高德 Web 服务生成候选路线 |
 | `AMAP_TRAFFIC_ENABLED` | 设为 `true` 以查询路速，需要对应的高德交通态势权限 |
@@ -107,6 +118,23 @@ java -Xmx1536m -jar target/nanjing-transit-1.2.1.jar --spring.profiles.active=de
 默认地图使用 OpenFreeMap，加载失败时尝试 Leaflet 街道图和本地地铁图层。请将服务密钥留在本机环境中。[高德配置说明](https://lbs.amap.com/api/javascript-api-v2/guide/abc/jscode)
 
 ## 接口
+
+### 铁路时刻接口
+
+查询当天扬州至南京之间的动车组列车，默认按北京时间取今天。
+
+```sh
+curl -G http://127.0.0.1:8765/api/rail/trains \
+  --data-urlencode "origin=扬州" --data-urlencode "destination=南京"
+```
+
+- 传入 `date=YYYY-MM-DD` 查询指定乘车日。传城市名时汇总已映射的同城车站。传完整站名（如 `扬州东站`、`南京南站`）或电报码（如 `YDU`、`NKH`）时仅返回该站对。
+- `trains` 中的 `departure`、`arrival` 为北京时间，含日期。跨午夜按到达日显示。`durationMinutes` 根据区间发到时刻计算。`checkedAt` 为在线查询时刻（UTC），`snapshotDate` 为归档采集日期。
+- `source` 区分 `online`（在线或近期缓存）、`archive`（同日同方向归档）、`outside_window`（超出常规预售期）、`unavailable`（服务异常且没有匹配归档）及 `offline`（关闭在线且无匹配归档）。空列表的原因见 `notes`。
+- 正常模式根据乘车日按需请求[铁路 12306 公布票价查询](https://kyfw.12306.cn/otn/view/queryPublicIndex.html)中的时刻。查询范围随北京时间滚动，含今天和接下来 14 天，实际开售时间及调图以[铁路公告](https://mobile.12306.cn/otsmobile/h5/otsbussiness/trainPrefix/trainPrefix.html?tab=t2)为准。只传城市对应的电报码、日期和普通旅客查询标识，不传个人信息或地图坐标。
+- 该页面的查询服务可能变动。在线有数据时最多复用 5 分钟，空结果或失败后等待 30 秒再试。无有效数据时不跨日复制班表。此接口不提供余票、订票、实际正晚点，也不保证每趟列车均可购票。
+
+### 路线规划接口
 
 ```sh
 curl -G http://127.0.0.1:8765/api/routes \
@@ -129,7 +157,7 @@ curl -G http://127.0.0.1:8765/api/routes \
 
 ## 测试与数据重建
 
-运行 `mvn test` 验证换乘衔接、错过末班、分季班表、路径排序、历史观测和接口行为。启动服务后，可选用 Python 和 `requests` 运行 `python tools/check_region.py`，检查七个代表地点间 42 个方向的连通性、排序和步行上限。
+运行 `mvn test` 验证换乘衔接、错过末班、分季班表、路径排序、历史观测和接口行为。启动服务后，可选用 Python 和 `requests` 运行 `python tools/check_region.py`，检查七个代表地点间 42 个方向的连通性、排序、步行上限和车次衔接。使用历史演示模式时执行 `python -B tools/check_region.py 2026-12-14T07:30` 可离线复现。
 
 `src/main/java/cn/njtransit` 包含查询服务和规划器，`src/main/resources/network` 存放预处理路网，`src/main/resources/static` 存放前端和可下载的数据表。
 
@@ -149,7 +177,8 @@ curl -G http://127.0.0.1:8765/api/routes \
 ## 第三方资料与署名
 
 - 公交与轨道资料采用 CC BY 4.0。见 [Wang 等的 CPTOND-2025](https://doi.org/10.6084/m9.figshare.29377427) 和 [Cheng、Verma、Cats 的 East Asian Metro Dataset](https://github.com/hanyuchengatdelft/east-asian-metro-dataset)。
-- 地图与步行路网 © OpenStreetMap contributors，衍生数据库遵循 [ODbL](https://www.openstreetmap.org/copyright)。底图由 [OpenFreeMap](https://openfreemap.org/) 提供，© [OpenMapTiles](https://openmaptiles.org/)。
+- 铁路时刻来自[铁路 12306 公布票价查询](https://kyfw.12306.cn/otn/view/queryPublicIndex.html)，铁路班次及购票信息请以铁路部门发布为准。
+- 地图、铁路走向与步行路网 © OpenStreetMap contributors，衍生数据库遵循 [ODbL](https://www.openstreetmap.org/copyright)。底图由 [OpenFreeMap](https://openfreemap.org/) 提供，© [OpenMapTiles](https://openmaptiles.org/)。
 - [玄武湖全景](https://commons.wikimedia.org/wiki/File:Nanjing_-_Skyline_from_Xuanwu_Lake.jpg) © Ecelan，采用 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)。
 - [东南大学四牌楼校区梧桐大道](https://commons.wikimedia.org/wiki/File:Nanjing_Dongnan_Daxue_2017.11.12_11-01-07.jpg) © Zhangzhugang，采用 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)。两张照片在页面上按窗口裁切并叠加渐变，梧桐大道照片略微提高对比度。改编版本分别沿用原许可。
 - 前端依赖的许可文件随 [vendor 目录](src/main/resources/static/vendor) 提供。

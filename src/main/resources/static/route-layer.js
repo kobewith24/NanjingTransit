@@ -11,6 +11,7 @@ const routeLayer=(()=>{
   function colour(step){
     if(step.mode==='WALK')return '#485668';
     if(step.mode==='BUS')return '#242c3a';
+    if(step.mode==='RAIL')return '#6541b3';
     const name=step.line.normalize('NFKC').toUpperCase().replace(/\s/g,'');
     const code=name.match(/S\d+(?=号?线|$|\()|\d+(?=号线)/)?.[0]
       || aliases[Object.keys(aliases).find(alias=>name.includes(alias))];
@@ -55,6 +56,7 @@ const routeLayer=(()=>{
     clear();
     map=view;
     const messages=new Set(),seen=new Set();
+    if(route.steps.some(s=>s.mode==='RAIL'))messages.add('紫色为铁路区间示意，非列车实时位置');
     legend.hidden=false;
     for(const step of route.steps){
       const path=(step.shape||[]).map(p=>convert([p.lng,p.lat]));
@@ -65,7 +67,7 @@ const routeLayer=(()=>{
         continue;
       }
       if(step.schematic){
-        if(step.mode==='WALK')messages.add('步行连线仅示意');
+        if(step.mode==='WALK' && !step.portals.some(p=>p.action==='站区接驳'))messages.add('步行连线仅示意');
         if(step.mode==='METRO')messages.add('地铁按站序示意');
         if(step.mode==='BUS')messages.add('部分公交站间为连线示意');
       }
@@ -74,7 +76,7 @@ const routeLayer=(()=>{
         messages.add('枢纽内换乘计入步行，通道未绘制');
         continue;
       }
-      if(step.portals.some(p=>p.estimatedMeters>0))messages.add('场地内部距离估算 · 虚线从公共道路开始');
+      if(step.portals.some(p=>p.estimatedMeters>0))messages.add('站区与场地内部距离估算');
       if(local && step.mode==='BUS')messages.add(step.line.endsWith('（购票）')?'城际客运走向按道路推算':'公交采用历史轨迹');
       parts.push({step,path,color:colour(step)});
     }
@@ -99,6 +101,7 @@ const routeLayer=(()=>{
     }
     for(const {step} of parts){
       for(const portal of step.portals){
+        if(portal.action==="站区接驳")continue;
         stops.push({p:convert([portal.point.lng,portal.point.lat]),name:portal.name,
           action:portal.action,color:'#405571',portal:true});
       }
@@ -219,6 +222,7 @@ const routeLayer=(()=>{
         trace(xy,color,6);
       }
       if(step.mode==='BUS')trace(xy,'#fff',1.4);
+      if(step.mode==='RAIL')trace(xy,'#fff',2,[5,7]);
     }
     hitPaths=lines;
     drawLabels(w,h,lines);

@@ -6,7 +6,7 @@ import java.util.List;
 
 final class Model {
     private Model() {}
-    enum Mode { WALK, BUS, METRO }
+    enum Mode { WALK, BUS, METRO, RAIL }
     record Point(double lng, double lat) {
         String coord() { return lng + "," + lat; }
         static Point parse(String raw) {
@@ -22,7 +22,12 @@ final class Model {
         Portal(Point point,String name,String action){this(point,name,action,0);}
     }
     record Leg(Mode mode, String line, String from, String to, String direction,
-               int seconds, int meters, int waitEstimate, String first, String last, List<Point> shape, boolean schematic, List<Portal> portals, int offsetSeconds) {
+               int seconds, int meters, int waitEstimate, String first, String last, List<Point> shape, boolean schematic, List<Portal> portals, int offsetSeconds,
+               RailTimetable.Link rail) {
+        Leg(Mode mode,String line,String from,String to,String direction,int seconds,int meters,int waitEstimate,
+            String first,String last,List<Point> shape,boolean schematic,List<Portal> portals,int offsetSeconds) {
+            this(mode,line,from,to,direction,seconds,meters,waitEstimate,first,last,shape,schematic,portals,offsetSeconds,null);
+        }
         Leg(Mode mode, String line, String from, String to, String direction, int seconds, int meters,
             int waitEstimate, String first, String last, List<Point> shape, boolean schematic, List<Portal> portals) {
             this(mode,line,from,to,direction,seconds,meters,waitEstimate,first,last,shape,schematic,portals,-1);
@@ -56,11 +61,11 @@ final class Model {
     record Road(int seconds, String source) {}
     record Step(Mode mode, String line, String from, String to, String direction, int meters,
                 Instant board, Instant end, int waitSeconds, String waitSource, String rideSource, List<Point> shape, boolean schematic, List<Portal> portals,
-                CoachConnection coachConnection) {
+                CoachConnection coachConnection, RailConnection railConnection) {
         Step(Mode mode,String line,String from,String to,String direction,int meters,Instant board,Instant end,
              int waitSeconds,String waitSource,String rideSource,List<Point> shape,boolean schematic,List<Portal> portals) {
             this(mode,line,from,to,direction,meters,board,end,waitSeconds,waitSource,rideSource,shape,schematic,portals,
-                    connection(line,board,waitSeconds,Coaches.calendar));
+                    connection(line,board,waitSeconds,Coaches.calendar),null);
         }
 
         @com.fasterxml.jackson.annotation.JsonProperty("metroStopCount")
@@ -82,6 +87,9 @@ final class Model {
                     next, service.airportTable(), service.source());
         }
     }
+    record RailConnection(String trainNumber,String type,String fromCode,String toCode,java.time.LocalDate travelDate,
+                          int entrySeconds,int exitSeconds,int spareSeconds,String followingDeparture,
+                          boolean online,String source,String ticketUrl) {}
     record CoachConnection(int spareSeconds, String followingDeparture, boolean referenceOnly, String source) {}
     record Option(int seconds, int walkMeters, int transfers, Instant arrival, List<Step> steps) {
         @com.fasterxml.jackson.annotation.JsonProperty("overnightWaitSeconds")

@@ -5,6 +5,7 @@ import java.time.*;
 import java.util.*;
 
 final class Planner {
+    static final int OPTION_LIMIT=5;
     static final ZoneId ZONE = ZoneId.of("Asia/Shanghai");
 
     static List<Option> rank(List<Candidate> candidates, Instant now, Map<BusKey,List<Instant>> arrivals,
@@ -30,27 +31,32 @@ final class Planner {
         };
         Map<String, Option> options = new LinkedHashMap<>();
         for (Candidate candidate : candidates) {
-            Option option = evaluate(candidate, now, arrivals, roads,forecast,cutoff,localRoad,calendar);
-            if (option == null || option.walkMeters() > maxWalk) continue;
-            String identity = candidate.legs().stream().map(l -> l.mode()+"/"+l.line()+"/"+l.from()+"/"+l.to())
-                    .reduce("", (a,b) -> a+"|"+b);
-            options.merge(identity,option,(a,b) -> sort.compare(a,b)<=0 ? a : b);
+            // A backup departure can use the same short feeder. Do not force an extra
+            // transfer just because it was the first candidate that missed the earlier train.
+            int choices=candidate.legs().stream().anyMatch(l->l.mode()==Mode.RAIL)?OPTION_LIMIT:1;
+            for(int choice=0;choice<choices;choice++) {
+                Option option=evaluate(candidate,now,arrivals,roads,forecast,cutoff,localRoad,calendar,choice);
+                if(option==null || option.walkMeters()>maxWalk)continue;
+                String identity=option.steps().stream().map(l->l.mode()+"/"+l.line()+"/"+l.from()+"/"+l.to())
+                        .collect(java.util.stream.Collectors.joining("|"));
+                options.merge(identity,option,(a,b)->sort.compare(a,b)<=0?a:b);
+            }
         }
         // A detour between the same platforms adds no benefit when a direct ride
         // takes less time with no extra walking. Keep other modes and trade-offs.
         var direct=options.values().stream().filter(o->o.transfers()==0).toList();
         // Present the best feeder for each scheduled trip under the chosen preference.
         var seenTrips=new HashSet<String>();
-        var reference=new HashMap<Boolean,Option>();
-        for(var option:options.values())reference.merge(ticketed(option),option,
+        var reference=new EnumMap<Ticket,Option>(Ticket.class);
+        for(var option:options.values())reference.merge(ticket(option),option,
                 (a,b)->byTime.compare(a,b)<=0?a:b);
         var ordered=options.values().stream()
-                .filter(o->preference.equals("walk") && o.walkMeters()<reference.get(ticketed(o)).walkMeters()
-                        || !detour(o,reference.get(ticketed(o)))).filter(o->!redundantTransfer(o,direct)).sorted(sort)
-                .filter(o->!ticketed(o) || seenTrips.add(o.steps().stream()
-                        .filter(s->Coaches.paid(s.line())).map(s->s.line()+s.board())
+                .filter(o->preference.equals("walk") && o.walkMeters()<reference.get(ticket(o)).walkMeters()
+                        || !detour(o,reference.get(ticket(o)))).filter(o->!redundantTransfer(o,direct)).sorted(sort)
+                .filter(o->ticket(o)==Ticket.NONE || seenTrips.add(o.steps().stream()
+                        .filter(s->Coaches.paid(s.line()) || s.mode()==Mode.RAIL).map(s->s.line()+s.board()+s.from()+s.to())
                         .reduce("",String::concat))).toList();
-        return ordered.stream().limit(5).toList();
+        return ordered.stream().limit(OPTION_LIMIT).toList();
     }
 
     // Do not reward a large geographic detour for saving a short walk.
@@ -61,8 +67,13 @@ final class Planner {
         return baseline>0 && distance>baseline*1.5;
     }
 
-    private static boolean ticketed(Option option){
-        return option.steps().stream().anyMatch(s->Coaches.paid(s.line()));
+    private enum Ticket { NONE, COACH, RAIL }
+    private static Ticket ticket(Option option) {
+        for(var step:option.steps()) {
+            if(step.mode()==Mode.RAIL)return Ticket.RAIL;
+            if(Coaches.paid(step.line()))return Ticket.COACH;
+        }
+        return Ticket.NONE;
     }
 
     private static boolean redundantTransfer(Option trip,List<Option> direct) {
@@ -71,7 +82,7 @@ final class Planner {
         Step first=rides.getFirst(),last=rides.getLast();
         if(first.mode()!=last.mode())return false;
         for(var shortcut:direct) {
-            if(ticketed(shortcut)!=ticketed(trip) || shortcut.seconds()>trip.seconds() || shortcut.walkMeters()>trip.walkMeters())continue;
+            if(ticket(shortcut)!=ticket(trip) || shortcut.seconds()>trip.seconds() || shortcut.walkMeters()>trip.walkMeters())continue;
             for(var ride:shortcut.steps())
                 if(ride.mode()==first.mode() && (ride.from().equals(first.from()) || samePlatform(ride,first,true))
                         && (ride.to().equals(last.to()) || samePlatform(ride,last,false)))
@@ -85,7 +96,7 @@ final class Planner {
         return from ? a.shape().getFirst().equals(b.shape().getFirst()) : a.shape().getLast().equals(b.shape().getLast());
     }
 
-    private static Option evaluate(Candidate c, Instant start, Map<BusKey,List<Instant>> arrivals, Map<Leg,Road> roads,Forecast forecast,Instant cutoff,boolean localRoad,CoachCalendar calendar) {
+    private static Option evaluate(Candidate c, Instant start, Map<BusKey,List<Instant>> arrivals, Map<Leg,Road> roads,Forecast forecast,Instant cutoff,boolean localRoad,CoachCalendar calendar,int railChoice) {
         if (c.legs().isEmpty() || c.returnsToStop()) return null;
         Instant cursor = start;
         List<Step> steps = new ArrayList<>();
@@ -94,6 +105,30 @@ final class Planner {
         for (int index=0;index<c.legs().size();index++) {
             Leg leg=c.legs().get(index);
             if(transit && (index==0 || index==c.legs().size()-1) && leg.shortAccess())continue;
+            if(leg.mode()==Mode.RAIL) {
+                // Feeder ETAs, history and the response-time clock may have changed since the scan.
+                var link=leg.rail();
+                var run=link.select(cursor,railChoice);
+                if(run==null)return null;
+                var following=link.following(run);
+                var pair=link.pair();
+                int wait=Math.toIntExact(Duration.between(cursor,run.departure()).toSeconds());
+                var connection=new RailConnection(run.number(),run.type(),pair.from().code(),pair.to().code(),
+                        link.day(),link.entrySeconds(),link.exitSeconds(),wait-link.entrySeconds(),
+                        following==null?null:following.departure().atZone(ZONE).toLocalTime().toString(),
+                        link.online(),RailTimetable.SOURCE,RailTimetable.TICKETS);
+                steps.add(new Step(Mode.RAIL,run.label(),leg.from(),leg.to(),leg.direction(),leg.meters(),
+                        run.departure(),run.arrival(),wait,link.basis(),(RailGeometry.between(pair.from(),pair.to()).alongTrack()
+                        ?"铁路走向按 OSM 轨道示意":"站间直线示意")+" · 余票及正晚点待核实",
+                        leg.shape(),true,List.of(),null,connection));
+                // Keep the exact train arrival and the additional station exit time distinct.
+                var point=pair.to().point();
+                cursor=run.arrival().plusSeconds(link.exitSeconds());
+                steps.add(new Step(Mode.WALK,"国铁出站",leg.to(),leg.to(),"",0,run.arrival(),cursor,
+                        0,"","站内出站时间估算",List.of(point,point),true,List.of()));
+                boardings++;
+                continue;
+            }
             Instant board = cursor;
             HubTime.Run scheduled = null;
             HubTime service = null;
@@ -178,7 +213,7 @@ final class Planner {
             int waiting=Math.toIntExact(Duration.between(cursor,board).toSeconds());
             steps.add(new Step(leg.mode(), leg.line(), leg.from(), leg.to(), leg.direction(), leg.meters(),
                     board, end, waiting, wait, ride, leg.shape(), leg.schematic(),leg.portals(),
-                    Step.connection(leg.line(),board,waiting,calendar)));
+                    Step.connection(leg.line(),board,waiting,calendar),null));
             cursor = end;
         }
         return new Option(Math.toIntExact(Duration.between(start,cursor).toSeconds()), walked,

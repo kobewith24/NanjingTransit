@@ -12,8 +12,10 @@ class Api {
     private final Amap amap;
     private final LocalNetwork network;
     private final CalendarStore calendars;
+    private final RailService railService;
     @org.springframework.beans.factory.annotation.Value("${transit.demo:false}") private boolean demo;
-    Api(TransitService service,Amap amap,LocalNetwork network,CalendarStore calendars) {
+    Api(TransitService service,Amap amap,LocalNetwork network,CalendarStore calendars,RailService railService) {
+        this.railService=railService;
         this.calendars=calendars; this.service=service; this.amap=amap; this.network=network; }
     @GetMapping("/map/stops")
     java.util.List<LocalNetwork.MapStop> mapStops(@RequestParam double lng,@RequestParam double lat,@RequestParam(defaultValue="1800") int radius) {
@@ -29,16 +31,23 @@ class Api {
     }
 
     @GetMapping("/status")
-    Map<String,Object> status() { return Map.of("status","UP","version","v1.2.1","cityRoutingConfigured",!demo && amap.configured(),"city","南京",
-            "demo",demo,"coachDates",calendars.snapshot().dates(),"coachRefreshFailed",calendars.failed()); }
+    Map<String,Object> status() { return Map.of("status","UP","version","v1.3.0","cityRoutingConfigured",!demo && amap.configured(),"city","南京",
+            "demo",demo,"rail",railService.status(),"coachDates",calendars.snapshot().dates(),"coachRefreshFailed",calendars.failed()); }
+
+    @GetMapping("/rail/trains")
+    ResponseEntity<RailService.Schedule> trains(@RequestParam String origin,@RequestParam String destination,
+                                                 @RequestParam(defaultValue="") String date) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                .body(service.trains(origin.strip(),destination.strip(),date.strip()));
+    }
 
     @GetMapping("/routes")
     ResponseEntity<Model.Result> routes(@RequestParam(defaultValue="明故宫") String origin,
             @RequestParam(defaultValue="总统府") String destination,@RequestParam(defaultValue="live") String mode,
             @RequestParam(defaultValue="") String departure,@RequestParam(defaultValue="5000") int maxWalk,
-            @RequestParam(defaultValue="fast") String preference) {
+            @RequestParam(defaultValue="fast") String preference,@RequestParam(defaultValue="auto") String rail) {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())
-                .body(service.plan(origin.strip(),destination.strip(),mode,departure,maxWalk,preference));
+                .body(service.plan(origin.strip(),destination.strip(),mode,departure,maxWalk,preference,rail));
     }
 
     @ExceptionHandler(SearchBusy.class)

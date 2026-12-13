@@ -28,12 +28,23 @@ def query(session, url, origin, destination, when):
         if not 0 <= r['walkMeters'] <= 5000:
             raise AssertionError('walking budget exceeded')
         cursor = instant(data['asOf'])
-        for step in r['steps']:
+        if sum(s['meters'] for s in r['steps'] if s['mode']=='WALK') != r['walkMeters']:
+            raise AssertionError('walking total mismatch')
+        for i,step in enumerate(r['steps']):
             board, end = instant(step['board']), instant(step['end'])
             if not cursor <= board <= end or (board - cursor).total_seconds() != step['waitSeconds']:
                 raise AssertionError('invalid boarding or transfer')
             if step.get('coachConnection') and step['waitSeconds'] < 600:
                 raise AssertionError('missing entry buffer')
+            if step['mode']=='RAIL':
+                rail = step['railConnection']
+                if step['waitSeconds'] - rail['entrySeconds'] != rail['spareSeconds'] or rail['spareSeconds'] < 0:
+                    raise AssertionError('invalid rail entry time')
+                if board.astimezone(timezone(timedelta(hours=8))).date().isoformat() != rail['travelDate']:
+                    raise AssertionError('wrong railway boarding date')
+                after = r['steps'][i+1]
+                if after['line']!='国铁出站' or (instant(after['end']) - end).total_seconds() != rail['exitSeconds']:
+                    raise AssertionError('missing rail exit')
             cursor = end
         if instant(r['arrival']) != cursor or (cursor - instant(data['asOf'])).total_seconds() != r['seconds']:
             raise AssertionError('invalid arrival time')

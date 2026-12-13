@@ -8,8 +8,16 @@ import org.springframework.test.web.servlet.MockMvc;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-@SpringBootTest(properties={"transit.amap-key=","transit.mysql-url=","transit.coachCalendar=","transit.history-file=target/test-empty.jsonl"}) @AutoConfigureMockMvc
+@SpringBootTest(properties={"transit.amap-key=","transit.rail-online=false","transit.mysql-url=","transit.coachCalendar=","transit.history-file=target/test-empty.jsonl"}) @AutoConfigureMockMvc
 class ApiTest {
+    @org.springframework.boot.test.context.TestConfiguration
+    static class FixedTime {
+        @org.springframework.context.annotation.Bean @org.springframework.context.annotation.Primary
+        java.time.Clock replayClock() {
+            return java.time.Clock.fixed(java.time.Instant.parse("2026-12-13T02:00:00Z"),Planner.ZONE);
+        }
+    }
+
     @Autowired MockMvc mvc;
     @Test void forecastFromMapHasRequestedDeparture() throws Exception {
         mvc.perform(get("/api/routes").param("mode","forecast").param("departure","2030-05-06T08:10")
@@ -100,5 +108,68 @@ class ApiTest {
             org.junit.jupiter.api.Assertions.assertThrows(ProviderError.class,()->
                     service.plan("118.813,32.040","118.791,32.045","live","",3000,"fast"));
         } finally { service.close(); h.close(); }
+    }
+    @Test void railScheduleListsBoardingStationAndRejectsInvalidRequests() throws Exception {
+        mvc.perform(get("/api/rail/trains").param("origin","扬州").param("destination","南京")
+                        .param("date","2026-12-14"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.source").value("archive"))
+                .andExpect(jsonPath("$.trains.length()").value(45))
+                .andExpect(jsonPath("$.trains[0].trainNumber").value("G7469"))
+                .andExpect(jsonPath("$.trains[0].from").value("扬州东站"))
+                .andExpect(jsonPath("$.trains[0].to").value("南京南站"));
+        mvc.perform(get("/api/rail/trains").param("origin","扬州").param("destination","南京").param("date","2027-01-01"))
+                .andExpect(jsonPath("$.source").value("outside_window")).andExpect(jsonPath("$.trains").isEmpty());
+        mvc.perform(get("/api/rail/trains").param("origin","南京南").param("destination","南京"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(get("/api/rail/trains").param("origin","扬州站").param("destination","南京").param("date","2026-02-30"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(get("/api/routes").param("rail","other")).andExpect(status().isBadRequest());
+    }
+
+    @Test void stationToStationHandlesZeroOutdoorWalkingAndExitTime() throws Exception {
+        mvc.perform(get("/api/routes").param("origin","南京南站").param("destination","常州北站")
+                        .param("mode","forecast").param("rail","only").param("maxWalk","0")
+                        .param("departure","2026-12-14T08:30"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.routes[0].transfers").value(0))
+                .andExpect(jsonPath("$.routes.length()").value(5))
+                .andExpect(jsonPath("$.routes[*].transfers", org.hamcrest.Matchers.everyItem(org.hamcrest.Matchers.is(0))))
+                .andExpect(jsonPath("$.routes[2].steps[0].railConnection.trainNumber").value("G7787"))
+                .andExpect(jsonPath("$.routes[0].steps[0].mode").value("RAIL"))
+                .andExpect(jsonPath("$.routes[0].steps[0].railConnection.trainNumber").value("G7431"))
+                .andExpect(jsonPath("$.routes[0].steps[0].end").value("2026-12-14T02:02:00Z"))
+                .andExpect(jsonPath("$.routes[0].arrival").value("2026-12-14T02:07:00Z"))
+                .andExpect(jsonPath("$.routes[0].walkMeters").value(0));
+    }
+
+    @Test void compareDoorToDoorWithAndWithoutRail() throws Exception {
+        for(String policy:java.util.List.of("auto","only","off")) {
+            var response=mvc.perform(get("/api/routes").param("origin","扬州市图书馆").param("destination","总统府")
+                            .param("mode","forecast").param("rail",policy).param("maxWalk","5000")
+                            .param("departure","2026-12-14T15:44"))
+                    .andExpect(status().isOk()).andReturn().getResponse();
+            var routes=new com.fasterxml.jackson.databind.ObjectMapper().readTree(response.getContentAsByteArray()).get("routes");
+            org.junit.jupiter.api.Assertions.assertFalse(routes.isEmpty());
+            org.junit.jupiter.api.Assertions.assertEquals(policy.equals("off")?10234:8278,routes.get(0).get("seconds").asInt());
+            if(!policy.equals("off")) {
+                var top=routes.get(0);
+                org.junit.jupiter.api.Assertions.assertEquals("C3868",top.at("/steps/3/railConnection/trainNumber").asText());
+                org.junit.jupiter.api.Assertions.assertEquals(497,top.at("/steps/3/railConnection/spareSeconds").asInt());
+                org.junit.jupiter.api.Assertions.assertEquals(2,top.get("transfers").asInt());
+            }
+            if(policy.equals("auto"))org.junit.jupiter.api.Assertions.assertTrue(routes.toString().contains("扬州西—南京南"));
+            else for(var route:routes)
+                org.junit.jupiter.api.Assertions.assertEquals(policy.equals("only"),route.toString().contains("RAIL"));
+        }
+    }
+
+    @Test void morningRailUsesNextBoardingDateButNotOtherDates() throws Exception {
+        mvc.perform(get("/api/routes").param("origin","扬州市图书馆").param("destination","总统府")
+                        .param("mode","morning").param("rail","only").param("departure","2026-12-13T23:44"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.routes[0]").exists())
+                .andExpect(jsonPath("$.routes[0].steps[?(@.mode == 'RAIL')].railConnection.travelDate",
+                        org.hamcrest.Matchers.contains("2026-12-14")));
+        mvc.perform(get("/api/routes").param("origin","扬州市图书馆").param("destination","总统府")
+                        .param("mode","forecast").param("rail","only").param("departure","2026-12-15T10:00"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.routes").isEmpty());
     }
 }

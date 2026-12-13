@@ -42,8 +42,9 @@ function optionsChanged() {
   }
   select('availability').textContent=demo ? '历史演示 · 固定使用归档班次，不能作为当前出行依据。' :
     refreshFailed ? '班表更新失败，继续使用上次可用数据。' :
-    predictive ? '按日期和时段估算，预测精度尚未实测。' :
-    cityRouting ? '使用当前公交预报和高德候选路线。' : '查询当前公交预报和对应乘车日的客运班表。';
+    form.elements.rail.value==='off' ? '仅比较公交、地铁、步行与城际客车。' :
+    predictive ? '按日期查询 12306 时刻，余票请另核实。' :
+    cityRouting ? '使用当前公交预报和高德候选路线。' : '公交按到站预报，跨市可查 12306 列车时刻。';
 }
 const tabs=select('route-tabs');
 const cards=select('cards');
@@ -128,12 +129,15 @@ function renderRoutes(data,previous,reference){
   data.routes.forEach((route,index)=>{
     const tab=element('button');
     const hasTicket = route.steps.some(step => step.coachConnection);
+    const train = route.steps.find(step => step.railConnection)?.railConnection;
+    const ticket = train ? ' · '+train.trainNumber : hasTicket ? ' · 客车' : '';
+    if(train)tab.classList.add('train-tab');
     const arrival = journeyTime(data.mode === 'forecast'
       ? Math.round(Date.parse(route.arrival) / 60000) * 60000 : route.arrival,reference);
     const changes = route.transfers ? '换乘' + route.transfers + '次' : '直达';
     const label = route.steps.every(step => step.mode === 'WALK') ? '步行' : changes;
-    tab.append(element('b', arrival + ' 到'), element('small', label + (hasTicket ? ' · 购票' : '')));
-    tab.setAttribute('aria-label','方案 '+(index+1)+'，'+arrival+' 到达，约 '+minutes(route)+' 分钟，'+label+(hasTicket?'，需购票':''));
+    tab.append(element('b', arrival + ' 到'), element('small', label + ticket));
+    tab.setAttribute('aria-label','方案 '+(index+1)+'，'+arrival+' 到达，约 '+minutes(route)+' 分钟，'+label+ticket+(hasTicket || train?'，需购票':''));
     tab.type='button';
     tab.setAttribute('aria-controls','itinerary');
     function preview(pin){
@@ -167,6 +171,76 @@ function renderRoutes(data,previous,reference){
   });
   activate(Math.max(0,data.routes.findIndex(route=>signature(route)===previous)));
 }
+function railTicket(step,clock) {
+  const info=step.railConnection;
+  const ticket=element('div',undefined,'rail-ticket');
+  const main=element('div',undefined,'rail-stops');
+  main.append(element('b',step.from+' '+clock(step.board)),
+    element('span',info.trainNumber),element('b',clock(step.end)+' '+step.to));
+  const spare=Math.floor(info.spareSeconds/60);
+  const note=element('small',(info.online?'12306 在线时刻':'归档时刻')+' · 预留进站 '+info.entrySeconds/60+' 分钟后余 '+spare+' 分钟');
+  if(spare<5)note.classList.add('tight');
+  const controls=element('div',undefined,'rail-actions');
+  const toggle=element('button','当日班次');
+  toggle.type='button';
+  toggle.setAttribute('aria-expanded','false');
+  const check=element('a','去 12306 核对余票 ↗');
+  check.href=info.ticketUrl;
+  check.target='_blank';
+  check.rel='noopener noreferrer';
+  controls.append(toggle,check);
+  const panel=element('div',undefined,'train-times');
+  panel.hidden=true;
+  let pending=null;
+  toggle.onclick=async()=>{
+    panel.hidden=!panel.hidden;
+    toggle.textContent=panel.hidden?'当日班次':'收起班次';
+    toggle.setAttribute('aria-expanded',String(!panel.hidden));
+    pending?.abort();
+    if(panel.hidden)return;
+    const controller=new AbortController();
+    pending=controller;
+    const timeout=setTimeout(()=>controller.abort(),10000);
+    panel.textContent='正在查询 '+info.travelDate+' 的同站车次…';
+    try {
+      const query=new URLSearchParams({origin:info.fromCode,destination:info.toCode,date:info.travelDate});
+      const response=await fetch('/api/rail/trains?'+query,{signal:controller.signal});
+      const data=await response.json();
+      if(!response.ok)throw Error('查询失败');
+      if(pending!==controller || !panel.isConnected)return;
+      if(!data.trains.length){
+        panel.textContent=data.notes.join(' ') || '未查到该站对的直达班次。';
+        return;
+      }
+      const source=data.source==='online'?'12306 · '+time(data.checkedAt)+' 查询':'归档 · '+data.snapshotDate+' 采集';
+      panel.replaceChildren(element('small',data.date+' · '+source+' · 不含余票'));
+      const scroll=element('div',undefined,'train-scroll');
+      scroll.tabIndex=0;
+      const table=element('table');
+      table.setAttribute('aria-label',step.from+'至'+step.to+'当日车次');
+      const head=table.createTHead().insertRow();
+      for(const label of ['车次',step.from+'发',step.to+'到','历时'])head.append(element('th',label));
+      const body=table.createTBody();
+      let current;
+      for(const train of data.trains){
+        const row=body.insertRow();
+        if(train.trainNumber===info.trainNumber){current=row;row.className='current';row.setAttribute('aria-current','true');}
+        const next=train.arrival.slice(0,10)===data.date?'':'次日 ';
+        for(const value of [train.trainNumber,train.departure.slice(11,16),next+train.arrival.slice(11,16),train.durationMinutes+' 分'])
+          row.append(element('td',value));
+      }
+      scroll.append(table);
+      panel.append(scroll);
+      if(current)scroll.scrollTop=Math.max(0,current.offsetTop-65);
+      else panel.append(element('small','当前时刻表已变动，请重新查询路线。'));
+    } catch {
+      if(pending===controller && !panel.hidden)panel.textContent='未能取得最新时刻，请在铁路 12306 核对。';
+    } finally {clearTimeout(timeout);}
+  };
+  ticket.append(main,note,controls,panel);
+  return ticket;
+}
+
 function showRoute(route, index, {crs,mode},reference,focusWalk) {
   // Forecast times and durations use the same rounding. Keep live boarding times in their actual minute.
   const clock=value=>journeyTime(mode==='forecast'?Math.round(Date.parse(value)/60000)*60000:value,reference);
@@ -194,12 +268,15 @@ function showRoute(route, index, {crs,mode},reference,focusWalk) {
   }
   if(route.overnightWaitSeconds>0)
     summary.append(element('p','途中跨夜候车约 '+Math.round(route.overnightWaitSeconds/60)+' 分钟，可另查清晨出发。','meta'));
-  const totals={WALK:0,COACH:0,BUS:0,METRO:0,wait:0,change:0};
+  const trainStep=steps.find(s=>s.railConnection);
+  card.append(summary);
+  if(trainStep)card.append(railTicket(trainStep,clock));
+  const totals={WALK:0,COACH:0,RAIL:0,BUS:0,METRO:0,wait:0,change:0,exit:0};
   for(const s of route.steps){
     totals.wait+=s.waitSeconds;
-    totals[s.line.endsWith('（购票）')?'COACH':internal(s)?'change':s.mode]+=(Date.parse(s.end)-Date.parse(s.board))/1000;
+    totals[s.line==='国铁出站'?'exit':s.coachConnection?'COACH':internal(s)?'change':s.mode]+=(Date.parse(s.end)-Date.parse(s.board))/1000;
   }
-  const durations=Object.entries({WALK:'步行',change:'换乘',wait:'候车',COACH:'城际客运',BUS:'公交乘行',METRO:'地铁乘行'})
+  const durations=Object.entries({WALK:'步行',change:'换乘',wait:trainStep?'进站及候车':'候车',RAIL:'铁路乘行',exit:'国铁出站',COACH:'城际客运',BUS:'公交乘行',METRO:'地铁乘行'})
     .filter(([k])=>totals[k]>0).map(([k,name])=>name+' '+(totals[k]/60).toFixed(1));
   const breakdown=element('p',undefined,'breakdown');
   for(const item of durations) breakdown.append(element('span',item+' 分钟'));
@@ -221,7 +298,7 @@ function showRoute(route, index, {crs,mode},reference,focusWalk) {
     const walk=step.mode==='WALK';
     const via=walk && i>0 && i<steps.length-1;
     let title=step.line;
-    if(via) title=internal(step)?(steps[i-1].mode==='METRO' && steps[i+1].mode==='METRO'?'站内换乘':'同站换乘'):'步行换乘';
+    if(via && step.line!=='国铁出站') title=internal(step)?(steps[i-1].mode==='METRO' && steps[i+1].mode==='METRO'?'站内换乘':'同站换乘'):'步行换乘';
     heading.append(element('b',title));
     if(walk && step.meters){
       heading.append(element('span',distance(step.meters)));
@@ -256,8 +333,15 @@ function showRoute(route, index, {crs,mode},reference,focusWalk) {
         row.append(element('small','出入口资料缺失，按站点位置接入路网。'));
       row.append(element('small',interval+'　·　约 '+((Date.parse(step.end)-Date.parse(step.board))/60000).toFixed(1)+' 分钟'));
     }else{
-      row.append(element('small',interval+' 乘车　·　候车约 '+(step.waitSeconds/60).toFixed(1)+' 分钟'),
+      const waitLabel=step.railConnection?' 乘车　·　进站及候车约 ':' 乘车　·　候车约 ';
+      row.append(element('small',interval+waitLabel+(step.waitSeconds/60).toFixed(1)+' 分钟'),
         element('small',step.waitSource+' · '+step.rideSource));
+    }
+    if(step.railConnection) {
+      const rail=step.railConnection;
+      const next=rail.followingDeparture?'同站下一班 '+rail.followingDeparture:'当日表中最后一班';
+      const hint=element('p',next+' · 另购车票，开行情况以铁路 12306 为准。','coach-margin');
+      row.append(hint);
     }
     const connection = step.coachConnection;
     if (connection) {
@@ -275,7 +359,7 @@ function showRoute(route, index, {crs,mode},reference,focusWalk) {
     }
     list.append(row);
   }
-  card.append(summary,detailBar,list); return card;
+  card.append(detailBar,list); return card;
 }
 function displayResult(data,reference,previous=null,keepSide=false,offset=0,morning=false) {
     resetResults();
@@ -303,10 +387,16 @@ function displayResult(data,reference,previous=null,keepSide=false,offset=0,morn
     if(keepSide&&chosen===previous){showSide(true);pane.scrollTop=offset}
     select('evidence').hidden=false;
     const calendarGap = data.notes.find(note => note.includes('暂缺城际客运售票班表'));
-    if (calendarGap && !data.notes.some(note => note.includes('可达站点'))) {
+    const railGap = data.notes.find(n=>n.includes('超出国铁常规预售期') || n.includes('暂缺该方向的铁路时刻') || n.includes('未返回可匹配的直达') || n.includes('当日已无可赶上的国铁班次'));
+    const train = data.routes[0]?.steps.find(s=>s.railConnection);
+    if(railGap) {
+      select('status').textContent=railGap+(data.routes.length?' 已比较其他交通方式。':'');
+    } else if(train) {
+      select('status').textContent=train.line+' · '+(train.railConnection.online?'12306 在线时刻':'归档时刻')+'，需另购票，余票待核实。';
+    } else if (calendarGap && !data.notes.some(note => note.includes('可达站点'))) {
       select('status').textContent = data.routes.length
-        ? '该日缺少城际售票班表，已比较其余可用方案。'
-        : '该日缺少城际售票班表，当前条件下也未找到其他接驳。';
+        ? '该日缺少城际客车售票班表，已比较其余可用方案。'
+        : '该日缺少城际客车售票班表，当前条件下也未找到其他接驳。';
     } else if (data.routes.length) {
       select('status').textContent = '悬停查看路线，点击固定方案。';
     }
@@ -316,7 +406,7 @@ function displayResult(data,reference,previous=null,keepSide=false,offset=0,morn
       select('status').textContent=data.routes.length
         ? '可留在起点至 '+journeyTime(data.asOf,reference)+'，行程耗时从离开起点算起。'
         : '清晨搜索时段内也没有找到符合条件的路线。';
-    } else if(!data.routes.length && isNight(reference)) {
+    } else if(!data.routes.length && !railGap && isNight(reference)) {
       select('status').textContent='当前时段未找到可核实的路线。';
     }
 }
@@ -331,7 +421,7 @@ async function plan(refresh=false) {
   }
   try {
     const params = new URLSearchParams(new FormData(form));
-    const cityLive=cityRouting && form.elements.mode.value==='live' &&
+    const cityLive=cityRouting && form.elements.rail.value!=='only' && form.elements.mode.value==='live' &&
       !mapPicker.localStop('origin') && !mapPicker.localStop('destination') && mapPicker.cityOf('origin')===mapPicker.cityOf('destination');
     for(const k of ['origin','destination']) params.set(k,mapPicker.value(k,cityLive));
     const response = await fetch('/api/routes?'+params,{signal:request.signal});
@@ -404,8 +494,9 @@ async function plan(refresh=false) {
 }
 form.addEventListener('submit',e=>{e.preventDefault();plan();select("map-panel").scrollIntoView({block:"nearest"});});
 form.addEventListener('change',e=>{
+  if(e.target.name==='rail')optionsChanged();
   if(e.target.name==='mode') {optionsChanged();plan();}
-  else if(['departure','preference','maxWalk'].includes(e.target.name)) plan();
+  else if(['departure','preference','maxWalk','rail'].includes(e.target.name) && form.checkValidity())plan();
 });
 function invalidate(){
   liveSubmitted=false;
@@ -434,8 +525,8 @@ fetch('/api/status').then(r=>r.json()).then(s=>{
     form.querySelector('[value="live"]').disabled=true;
     form.elements.origin.value='扬州市图书馆';
     form.elements.destination.value='总统府';
-    form.elements.departure.value='2026-12-08T15:44';
-    document.querySelector('.release').textContent='历史演示';
+    form.elements.departure.value='2026-12-14T15:44';
+    document.querySelector('.release').textContent+=' · 历史演示';
   }
   optionsChanged();
   if(demo)plan();
