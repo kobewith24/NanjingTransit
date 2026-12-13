@@ -138,10 +138,20 @@ curl -G http://127.0.0.1:8765/api/rail/trains \
 
 ```sh
 curl -G http://127.0.0.1:8765/api/routes \
-  --data-urlencode "origin=明故宫" \
+  --data-urlencode "origin=扬州市图书馆" \
   --data-urlencode "destination=总统府" \
-  -d "mode=live" -d "preference=fast" -d "maxWalk=3000"
+  -d "mode=live" -d "rail=auto" -d "preference=fast" -d "maxWalk=5000"
 ```
+
+上例从当前时刻出发。要复现首页示例，启动演示模式，将 `mode=live` 改为 `mode=forecast` 并加上 `-d "departure=2026-12-14T15:44"`。
+
+| `rail` 参数 | 规划范围 |
+| --- | --- |
+| `auto`（默认） | 跨市时比较含铁路和不含铁路的方案 |
+| `only` | 仅返回含一段国铁的方案，两端仍可步行或乘坐公交、地铁 |
+| `off` | 排除国铁，不向 12306 发起请求 |
+
+铁路乘车段的 `mode` 为 `RAIL`，`railConnection` 包含车次、乘车日期、进出站预留时间、富余秒数及在线或归档标记。列车的 `end` 为到站时刻，出站另计。路线中的时间戳为 UTC，前端按北京时间展示。
 
 `maxWalk` 的单位为米。`preference` 接受 `fast`、`walk`、`transfers`。使用 `mode=forecast` 时传入未来的北京时间 `departure`，格式为 `YYYY-MM-DDTHH:mm`。本地选点支持 `wgs:经度,纬度`。结果包含路线分段、地图轨迹、时间来源和数据限制。
 
