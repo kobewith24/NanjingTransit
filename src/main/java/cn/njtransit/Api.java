@@ -31,7 +31,7 @@ class Api {
     }
 
     @GetMapping("/status")
-    Map<String,Object> status() { return Map.of("status","UP","version","v1.3.0","cityRoutingConfigured",!demo && amap.configured(),"city","南京",
+    Map<String,Object> status() { return Map.of("status","UP","version","v1.3.1","cityRoutingConfigured",!demo && amap.configured(),"city","南京",
             "demo",demo,"rail",railService.status(),"coachDates",calendars.snapshot().dates(),"coachRefreshFailed",calendars.failed()); }
 
     @GetMapping("/rail/trains")

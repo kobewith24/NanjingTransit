@@ -151,10 +151,27 @@
 .coach-margin.tight { color: #903a29; }
 .coach-margin a { color: inherit; text-decoration: underline; }
 
-.rail-settings{display:flex;align-items:center;gap:10px;margin-top:10px;font-size:14px;color:var(--muted)}
-.rail-settings label{white-space:nowrap;font-weight:600;color:#44386e}
-.rail-settings select{flex:1;height:36px;font-size:14px;padding:0 8px}
+.rail-settings{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin-top:10px;font-size:14px;color:var(--deep);container-type:inline-size}
+#rail-question{font-weight:600;white-space:nowrap}
+.rail-choice{display:flex;flex:1;min-width:84px;background:#edf0f5;border-radius:8px;padding:3px;gap:3px}
+.rail-choice label{position:relative;flex:1;cursor:pointer}
+.rail-choice input{position:absolute;inset:0;width:100%;height:100%;opacity:0;margin:0;cursor:pointer}
+.rail-choice span{display:grid;place-items:center;min-height:30px;border-radius:6px;color:var(--navy);font-weight:650}
+.rail-choice label:hover input:not(:checked)+span{background:#e0e6ef}
+.rail-choice input:checked+span{background:var(--navy);color:white}
+.rail-choice input:focus-visible+span{outline:3px solid #b67529;outline-offset:2px}
 .rail-settings a{font-size:13px;white-space:nowrap;color:var(--navy)}
+@container (max-width:330px){
+  #rail-question{font-size:13px}
+  .rail-settings a{font-size:12px}
+}
+@container (max-width:295px){
+  .rail-choice{order:1;flex-basis:100%}
+  .rail-settings a{margin-left:auto}
+}
+@media(forced-colors:active){
+  .rail-choice input:checked+span{outline:2px solid Highlight}
+}
 #route-tabs .train-tab:not([aria-pressed=true]) small{color:#5f3c9d;font-weight:600}
 #route-tabs .train-tab[aria-pressed=true]{background:#55378e;border-color:#55378e}
 .rail-ticket{background:#f3f0fb;border:1px solid #ddd5ef;border-radius:8px;padding:9px 11px;margin-top:9px;line-height:1.5}
@@ -166,10 +183,19 @@
 .rail-ticket a{color:#4e3186;font-weight:600;text-decoration:underline;white-space:nowrap}
 @media(min-width:881px) and (max-height:740px){
   .rail-settings{margin-top:6px;font-size:12px;gap:6px}
-  .rail-settings select{height:29px;font-size:12px}
+  .rail-choice span{min-height:23px}
   .rail-settings a{font-size:12px}
 }
-@media(max-width:480px){.rail-settings{gap:6px;font-size:13px}.rail-settings select{font-size:13px}.rail-stops{font-size:13px}}
+@media(max-width:640px){
+  #route-tabs{display:flex;flex-wrap:wrap;gap:6px}
+  #route-tabs button{flex:1 1 96px;flex-wrap:nowrap}
+  #route-tabs small{font-size:11px}
+}
+@media(max-width:480px){
+  .rail-settings{gap:6px;font-size:13px}
+  .rail-choice span{min-height:38px}
+  .rail-stops{font-size:13px}
+}
 
 .rail-actions{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:6px;font-size:12px}
 .rail-actions button{border:1px solid #c4b6df;border-radius:5px;background:white;color:#4e3186;font:inherit;font-weight:600;padding:3px 9px;cursor:pointer}

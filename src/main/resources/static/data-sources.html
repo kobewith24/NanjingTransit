@@ -1,4 +1,4 @@
-<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>南京通勤 · 数据来源</title><link rel="stylesheet" href="/app.css"><main><section class="search-panel"><a href="/">返回规划</a><h1>数据来源 · v1.3.0</h1>
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>南京通勤 · 数据来源</title><link rel="stylesheet" href="/app.css"><main><section class="search-panel"><a href="/">返回规划</a><h1>数据来源 · v1.3.1</h1>
 <h2 id="coverage">七市覆盖情况</h2>
 <p>公交按行驶方向和站序计数，往返与区间车可分开计数。区域内仍有空白，跨市换乘最多搜索 9 段乘车，可比较需另购票的城际客车和国铁直达区间。</p>
 <table class="coverage"><thead><tr><th>城市</th><th>公交站序</th><th>轨道线路</th><th>近期分时路况</th></tr></thead><tbody><tr><th>南京</th><td>1703</td><td>1–7、10、S1–S3、S6–S9</td><td>有</td></tr>
@@ -10,7 +10,7 @@
 <tr><th>宣城</th><td>463</td><td>—</td><td>缺失</td></tr></tbody></table>
 <p><a download href="/region-bus.tsv">下载七市公交站序</a> · <a download href="/region-roads.tsv">下载四市路况统计</a>（TSV，可用 Excel 打开）</p>
 <h2 id="rail">高铁、动车与城际列车</h2>
-<p>跨市默认按北京时间的乘车日，向<a href="https://kyfw.12306.cn/otn/view/queryPublicIndex.html">铁路 12306 公布票价查询</a>读取站间发到时刻。同一城市对、同一乘车日缓存 5 分钟。只发送乘车日期和城市对应的车站电报码，不发送地图选点或个人信息。常规预售期含今天共 15 天，超出范围不推算车次。</p>
+<p>「是否接受乘坐高铁或动车」默认选「是」。选「否」时，路线规划不查询 12306，也不使用归档列车时刻。选「是」时，跨市行程按北京时间的乘车日向<a href="https://kyfw.12306.cn/otn/view/queryPublicIndex.html">铁路 12306 公布票价查询</a>读取站间发到时刻。同一城市对、同一乘车日缓存 5 分钟。只发送乘车日期和城市对应的车站电报码，不发送地图选点或个人信息。常规预售期含今天共 15 天，超出范围不推算车次。</p>
 <p>接入南京、南京南、仙林、扬州、扬州东、江都、镇江、镇江南、大港南、丹徒、常州、常州北、戚墅堰、武进、金坛、滁州、滁州北、马鞍山东、马鞍山南、宣城共 20 站。每条方案最多乘坐一段直达国铁，按车次实际上下车站衔接。未覆盖其他站点及铁路中转。默认预留进站 30 分钟、出站 5 分钟，站区步行按关联站台估算，均计入总耗时。这些预留是规划假设，不能替代查验检票截止时间。</p>
 <p>在线查询不可用时，只使用匹配乘车日和方向的<a href="/rail-calendar.tsv" download>内置时刻快照</a>。2026 年 12 月 13 日查得 12 月 14 日的 1,460 条 G、D、C 区间记录，按上下车站对计数。铁路走向按 OpenStreetMap 资料示意。班次和停靠可能调整，本项目不查询余票和实际正晚点。请在<a href="https://www.12306.cn/index/">铁路 12306</a>核对并购票。</p>
 <h2>跨市直达与接驳</h2>

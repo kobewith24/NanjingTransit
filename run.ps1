@@ -2,7 +2,7 @@ param([switch]$RefreshData, [switch]$Demo)
 $ErrorActionPreference = 'Stop'
 Push-Location -LiteralPath $PSScriptRoot
 try {
-    $jar = 'target/nanjing-transit-1.3.0.jar'
+    $jar = 'target/nanjing-transit-1.3.1.jar'
     if (-not (Test-Path -LiteralPath $jar)) {
         & mvn --batch-mode --no-transfer-progress package
         if ($LASTEXITCODE -ne 0) { throw 'Maven build failed.' }

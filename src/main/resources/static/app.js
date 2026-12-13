@@ -40,9 +40,12 @@ function optionsChanged() {
     const tomorrow=new Date(Date.now()+86400000+8*3600000);
     form.elements.departure.value=tomorrow.toISOString().slice(0,10)+'T08:00';
   }
-  select('availability').textContent=demo ? '历史演示 · 固定使用归档班次，不能作为当前出行依据。' :
+  const acceptsRail=form.elements.rail.value==='auto';
+  select('availability').textContent=demo ? (acceptsRail
+    ? '历史演示 · 固定使用归档班次，不能作为当前出行依据。'
+    : '历史演示 · 仅比较公交、地铁、步行与城际客车。') :
     refreshFailed ? '班表更新失败，继续使用上次可用数据。' :
-    form.elements.rail.value==='off' ? '仅比较公交、地铁、步行与城际客车。' :
+    !acceptsRail ? '仅比较公交、地铁、步行与城际客车。' :
     predictive ? '按日期查询 12306 时刻，余票请另核实。' :
     cityRouting ? '使用当前公交预报和高德候选路线。' : '公交按到站预报，跨市可查 12306 列车时刻。';
 }
@@ -421,7 +424,7 @@ async function plan(refresh=false) {
   }
   try {
     const params = new URLSearchParams(new FormData(form));
-    const cityLive=cityRouting && form.elements.rail.value!=='only' && form.elements.mode.value==='live' &&
+    const cityLive=cityRouting && form.elements.mode.value==='live' &&
       !mapPicker.localStop('origin') && !mapPicker.localStop('destination') && mapPicker.cityOf('origin')===mapPicker.cityOf('destination');
     for(const k of ['origin','destination']) params.set(k,mapPicker.value(k,cityLive));
     const response = await fetch('/api/routes?'+params,{signal:request.signal});
