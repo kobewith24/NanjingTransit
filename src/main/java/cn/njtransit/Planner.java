@@ -6,6 +6,23 @@ import java.util.*;
 
 final class Planner {
     static final int OPTION_LIMIT=5;
+
+    // Apply gates before merging equivalent trips, preference sorting and the top-five cut.
+    record Limits(Instant arriveBy, Integer maxTransfers) {
+        static final Limits NONE = new Limits(null, null);
+        Limits {
+            if (maxTransfers != null && (maxTransfers < 0 || maxTransfers > 20))
+                throw new IllegalArgumentException("换乘上限应在 0 到 20 次之间");
+        }
+        boolean allows(Option option) {
+            return (arriveBy == null || !option.arrival().isAfter(arriveBy))
+                    && (maxTransfers == null || option.transfers() <= maxTransfers);
+        }
+        void validate(Instant start) {
+            if (arriveBy != null && !arriveBy.isAfter(start))
+                throw new IllegalArgumentException("最晚到达时间应晚于出发时间，跨日请注明日期");
+        }
+    }
     static final ZoneId ZONE = ZoneId.of("Asia/Shanghai");
 
     static List<Option> rank(List<Candidate> candidates, Instant now, Map<BusKey,List<Instant>> arrivals,
@@ -23,6 +40,12 @@ final class Planner {
 
     static List<Option> rank(List<Candidate> candidates,Instant now,Map<BusKey,List<Instant>> arrivals,Map<Leg,Road> roads,
                              int maxWalk,String preference,Forecast forecast,Instant cutoff,boolean localRoad,CoachCalendar calendar) {
+        return rank(candidates,now,arrivals,roads,maxWalk,preference,forecast,cutoff,localRoad,calendar,Limits.NONE);
+    }
+
+    static List<Option> rank(List<Candidate> candidates,Instant now,Map<BusKey,List<Instant>> arrivals,Map<Leg,Road> roads,
+                             int maxWalk,String preference,Forecast forecast,Instant cutoff,boolean localRoad,
+                             CoachCalendar calendar, Limits limits) {
         Comparator<Option> byTime = Comparator.comparingInt(Option::seconds).thenComparingInt(Option::transfers);
         Comparator<Option> sort = switch (preference) {
             case "walk" -> Comparator.comparingInt(Option::walkMeters).thenComparing(byTime);
@@ -36,7 +59,7 @@ final class Planner {
             int choices=candidate.legs().stream().anyMatch(l->l.mode()==Mode.RAIL)?OPTION_LIMIT:1;
             for(int choice=0;choice<choices;choice++) {
                 Option option=evaluate(candidate,now,arrivals,roads,forecast,cutoff,localRoad,calendar,choice);
-                if(option==null || option.walkMeters()>maxWalk)continue;
+                if(option==null || option.walkMeters()>maxWalk || !limits.allows(option))continue;
                 String identity=option.steps().stream().map(l->l.mode()+"/"+l.line()+"/"+l.from()+"/"+l.to())
                         .collect(java.util.stream.Collectors.joining("|"));
                 options.merge(identity,option,(a,b)->sort.compare(a,b)<=0?a:b);
@@ -116,7 +139,7 @@ final class Planner {
                 var connection=new RailConnection(run.number(),run.type(),pair.from().code(),pair.to().code(),
                         link.day(),link.entrySeconds(),link.exitSeconds(),wait-link.entrySeconds(),
                         following==null?null:following.departure().atZone(ZONE).toLocalTime().toString(),
-                        link.online(),RailTimetable.SOURCE,RailTimetable.TICKETS);
+                        link.online(),link.captured()==null && !link.online() ? "" : RailTimetable.SOURCE,RailTimetable.TICKETS);
                 steps.add(new Step(Mode.RAIL,run.label(),leg.from(),leg.to(),leg.direction(),leg.meters(),
                         run.departure(),run.arrival(),wait,link.basis(),(RailGeometry.between(pair.from(),pair.to()).alongTrack()
                         ?"铁路走向按 OSM 轨道示意":"站间直线示意")+" · 余票及正晚点待核实",

@@ -30,6 +30,8 @@ function element(tag, text, cls) {
   if (cls) node.className = cls;
   return node;
 }
+dateFields.mount(form.elements.departure,'选择出发时间');
+if(form.elements.arriveBy)dateFields.mount(form.elements.arriveBy,'选择最晚到达时间');
 function optionsChanged() {
   const predictive=form.elements.mode.value==='forecast';
   select('depart-control').hidden=!predictive;
@@ -40,6 +42,7 @@ function optionsChanged() {
     const tomorrow=new Date(Date.now()+86400000+8*3600000);
     form.elements.departure.value=tomorrow.toISOString().slice(0,10)+'T08:00';
   }
+  dateFields.sync(form.elements.departure);
   const acceptsRail=form.elements.rail.value==='auto';
   select('availability').textContent=demo ? (acceptsRail
     ? '历史演示 · 固定使用归档班次，不能作为当前出行依据。'
@@ -80,6 +83,11 @@ function showSide(pin=false,basis=false){
 select('to-detail').onclick=()=>{showSide(true);select('close-side').focus({preventScroll:true})};
 select('evidence').onclick=()=>showSide(true,true);
 select('close-side').onclick=()=>{
+  if(document.querySelector('.search-panel.is-leg') && matchMedia('(min-width:881px)').matches
+      && !select('map-panel').classList.contains('expanded')){
+    select('back-to-ticket').click();
+    return;
+  }
   hideSide();
   (select('to-detail').hidden?select('evidence'):select('to-detail')).focus({preventScroll:true});
 };
@@ -88,6 +96,7 @@ document.addEventListener('keydown',e=>{
 },true);
 form.addEventListener('pointerleave',()=>{if(!pinned&&!side.contains(document.activeElement))hideSide()});
 document.addEventListener('pointerdown',e=>{
+  if(document.querySelector('.search-panel.is-leg') && matchMedia('(min-width:881px)').matches)return;
   if(!side.hidden&&!side.contains(e.target)&&!tabs.contains(e.target))hideSide();
 });
 document.addEventListener('route-hover',()=>{if(performance.now()>suppressUntil)showSide()});
@@ -181,7 +190,7 @@ function railTicket(step,clock) {
   main.append(element('b',step.from+' '+clock(step.board)),
     element('span',info.trainNumber),element('b',clock(step.end)+' '+step.to));
   const spare=Math.floor(info.spareSeconds/60);
-  const note=element('small',(info.online?'12306 在线时刻':'归档时刻')+' · 预留进站 '+info.entrySeconds/60+' 分钟后余 '+spare+' 分钟');
+  const note=element('small',(info.online?'12306 在线时刻':info.source===''?'票面估算':'归档时刻')+' · 预留进站 '+info.entrySeconds/60+' 分钟后余 '+spare+' 分钟');
   if(spare<5)note.classList.add('tight');
   const controls=element('div',undefined,'rail-actions');
   const toggle=element('button','当日班次');
@@ -367,7 +376,7 @@ function showRoute(route, index, {crs,mode},reference,focusWalk) {
 function displayResult(data,reference,previous=null,keepSide=false,offset=0,morning=false) {
     resetResults();
     select('stamp').textContent=(data.mode==='live'?'查询时刻 ':'预测出发 ')+new Date(data.asOf).toLocaleString('zh-CN',{timeZone:'Asia/Shanghai',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false});
-    select('status').textContent=data.routes.length?'':data.notes.find(n=>n.includes('可达站点')||n.includes('未找到通路'))||'当前运营时段和步行上限内没有可选路线。';
+    select('status').textContent=data.routes.length?'':data.notes.find(n=>n.includes('可达站点')||n.includes('未找到通路'))||'当前班表和搜索范围内未找到满足全部条件的路线。';
     if(data.dayLabel){
       select('context').hidden=false;
       select('context').textContent=data.dayLabel+'　'+(data.dayLabel.includes('假期')?'假期缺样时借用周末路况。':'')+'候车按班距、站点记录或默认值估算，未计拥挤排队。';
@@ -395,7 +404,8 @@ function displayResult(data,reference,previous=null,keepSide=false,offset=0,morn
     if(railGap) {
       select('status').textContent=railGap+(data.routes.length?' 已比较其他交通方式。':'');
     } else if(train) {
-      select('status').textContent=train.line+' · '+(train.railConnection.online?'12306 在线时刻':'归档时刻')+'，需另购票，余票待核实。';
+      select('status').textContent=train.line+' · '+(train.railConnection.online?'12306 在线时刻':train.railConnection.source===''?'票面估算':'归档时刻')+
+        (document.querySelector('.search-panel.is-leg')?'，请核对开行和检票要求。':'，需另购票，余票待核实。');
     } else if (calendarGap && !data.notes.some(note => note.includes('可达站点'))) {
       select('status').textContent = data.routes.length
         ? '该日缺少城际客车售票班表，已比较其余可用方案。'
@@ -424,6 +434,8 @@ async function plan(refresh=false) {
   }
   try {
     const params = new URLSearchParams(new FormData(form));
+    if(select('need-rail')?.checked)params.set('rail','only');
+    for(const k of ['arriveBy','maxTransfers'])if(!params.get(k))params.delete(k);
     const cityLive=cityRouting && form.elements.mode.value==='live' &&
       !mapPicker.localStop('origin') && !mapPicker.localStop('destination') && mapPicker.cityOf('origin')===mapPicker.cityOf('destination');
     for(const k of ['origin','destination']) params.set(k,mapPicker.value(k,cityLive));
@@ -436,7 +448,7 @@ async function plan(refresh=false) {
     displayResult(data,reference,previous,keepSide,offset);
     const noConnection=!data.routes.length && !data.notes.some(n=>n.includes('可达站点'));
     const overnight=data.routes.some(r=>r.overnightWaitSeconds>0);
-    if (isNight(reference) || noConnection || overnight) {
+    if (!params.has('arriveBy') && (isNight(reference) || noConnection || overnight)) {
       const button=select('morning');
       let dawn=null, showingMorning=false;
       const dawnParams = new URLSearchParams(params);
@@ -499,7 +511,8 @@ form.addEventListener('submit',e=>{e.preventDefault();plan();select("map-panel")
 form.addEventListener('change',e=>{
   if(e.target.name==='rail')optionsChanged();
   if(e.target.name==='mode') {optionsChanged();plan();}
-  else if(['departure','preference','maxWalk','rail'].includes(e.target.name) && form.checkValidity())plan();
+  else if((['departure','preference','maxWalk','rail','arriveBy','maxTransfers'].includes(e.target.name)
+          || e.target.id==='need-rail') && form.checkValidity())plan();
 });
 function invalidate(){
   liveSubmitted=false;
@@ -510,7 +523,7 @@ function invalidate(){
   select('status').textContent='行程已更改，可重新查询。';
 }
 form.addEventListener('input',e=>{
-  if(['origin','destination','departure'].includes(e.target.name))invalidate();
+  if(['origin','destination','departure','arriveBy','maxTransfers'].includes(e.target.name))invalidate();
 });
 select('swap').onclick=()=>{
   const replan=!!chosen || select('submit').disabled;
@@ -518,14 +531,45 @@ select('swap').onclick=()=>{
   mapPicker.swap();
   if(replan && form.checkValidity())plan();
 };
+// The desktop replay uses a frozen clock. It must not send a "live" query
+// to the archive server. Android already provides its own in-app exit.
+function showReplayMode(){
+  form.querySelector('.modes').hidden=true;
+  if(select('phone-example'))return;
+  const bar=select('archive-mode'),leave=select('archive-exit'),help=select('archive-help');
+  bar.hidden=false;
+  leave.onclick=async()=>{
+    help.hidden=true;
+    const url='http://127.0.0.1:8765/';
+    leave.disabled=true;
+    try{
+      const response=await fetch(url+'api/status',{cache:'no-store',credentials:'omit',
+          referrerPolicy:'no-referrer',signal:AbortSignal.timeout(2500)});
+      if(!response.ok)throw Error();
+      const state=await response.json();
+      if(state.demo!==false||state.city!=='南京'||state.status!=='UP'||!state.rail)throw Error();
+      location.replace(url);
+    }catch{
+      help.hidden=false;
+    }finally{leave.disabled=false}
+  };
+}
+
+// Initialize synchronously before status returns. In particular a restored
+// form must not bring back an old prediction or a disabled live input.
+form.elements.mode.value='live';
+form.querySelector('[name=mode][value=live]').disabled=false;
 optionsChanged();
-fetch('/api/status').then(r=>r.json()).then(s=>{
+fetch('/api/status',{cache:'no-store'}).then(r=>{
+  if(!r.ok)throw Error();
+  return r.json();
+}).then(s=>{
   cityRouting=s.cityRoutingConfigured;
   refreshFailed=s.coachRefreshFailed;
   demo=s.demo;
   if(demo){
     form.elements.mode.value='forecast';
-    form.querySelector('[value="live"]').disabled=true;
+    showReplayMode();
     form.elements.origin.value='扬州市图书馆';
     form.elements.destination.value='总统府';
     form.elements.departure.value='2026-12-14T15:44';
@@ -533,4 +577,6 @@ fetch('/api/status').then(r=>r.json()).then(s=>{
   }
   optionsChanged();
   if(demo)plan();
-}).catch(()=>{});
+}).catch(()=>{
+  select('availability').textContent='服务未连接。请启动南京通勤后刷新页面。';
+});

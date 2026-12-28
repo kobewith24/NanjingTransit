@@ -1,0 +1,211 @@
+/* Planned trips use the same paper, ink and route colors as the normal planner. */
+#travel-nav,#travel-app,#ticket-map-caption{position:relative;min-width:0;--sea:#176560;--ink:#233b56;--border:#d5dfe7;--dim:#53687a}
+#travel-nav{display:flex;gap:26px;align-items:center;margin:0 0 18px;border-bottom:1px solid var(--border)}
+#travel-nav button{display:flex;align-items:center;justify-content:center;gap:7px;background:none;color:#53677b;font:600 15px/1.4 "Microsoft YaHei",sans-serif;padding:1px 2px 13px;border:0;border-bottom:3px solid transparent;white-space:nowrap}
+#travel-nav button:hover,#travel-nav button[aria-current=page]{color:var(--navy);border-bottom-color:var(--navy)}
+#travel-nav #chat-toggle{margin-left:auto;min-width:28px;font-size:13px;font-weight:500;padding-bottom:14px}
+#travel-nav svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+#travel-nav #chat-toggle[aria-expanded=true]{color:var(--sea);border-bottom-color:var(--sea)}
+body:has(#travel-nav:not([hidden])) #assistant:not([open]){display:none}
+#travel-nav:not([hidden])~#assistant>summary{display:none}
+#travel-nav:not([hidden])~#assistant .assistant-body{padding-top:12px}
+#travel-app{background:transparent;color:#253747;font:14px/1.65 "Microsoft YaHei",sans-serif}
+#travel-app *{min-width:0}
+#travel-app h2,#travel-app h3,#travel-app h4,#travel-app p{margin:0;overflow-wrap:anywhere}
+#travel-app h2{font-size:23px;line-height:1.4;color:var(--ink);letter-spacing:.02em}
+#travel-app h3{font-size:16px;line-height:1.45;color:var(--ink)}
+#travel-app h4{font-size:14px}
+#travel-app button,#ticket-map-caption button{font:600 14px/1.5 "Microsoft YaHei",sans-serif;display:inline-flex;align-items:center;justify-content:center;padding:7px 12px;border:1px solid transparent;border-radius:7px;color:var(--navy);background:white;cursor:pointer;transition:background-color .14s}
+#travel-app button:disabled{opacity:.55;cursor:wait}
+#travel-app .trip-head,#travel-app .trip-caption,#travel-app .trip-actions,#trip-archive,#ticket-map-caption{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+#travel-app .trip-head{color:var(--ink);justify-content:space-between;gap:10px;background:none;margin-bottom:15px}
+#travel-app .trip-caption{margin-bottom:11px}
+#travel-app .trip-caption>:first-child{margin-right:auto}
+#travel-app .trip-muted,#trip-context,#travel-app .trip-caption small{color:var(--dim);font-size:13px}
+#travel-app .trip-actions.end{justify-content:flex-end}
+#travel-app .link{background:none;color:var(--navy);padding:4px;font-weight:500;font-size:13px}
+#travel-app .link:hover{background:#eef3f9}
+#travel-app .solid{color:white;background:var(--navy);padding:9px 15px}
+#travel-app .solid:hover{background:#1f3656}
+#travel-app #trip-preview{width:100%;min-height:45px;background:#aa382f;font-size:16px}
+#travel-app #trip-preview:hover{background:#8e2c23}
+#travel-app .soft,#ticket-map-caption button{border-color:#cbd7e2;background:#f7fafd}
+#travel-app .soft:hover,#ticket-map-caption button:hover{background:#e9f0f6}
+#travel-app .danger{color:#a4362a}
+#travel-app .danger:hover{background:#fff0ed}
+#trip-archive,#ticket-map-caption{padding:9px 12px;background:#fff6e6;border:1px solid #f0d5ab;border-radius:9px;margin-bottom:12px;color:#774b11}
+#trip-archive span{margin-right:auto}
+#travel-app #trip-leave-example{background:#fffaf2;font-size:13px;border:1px solid #e6d0b2;padding:4px 10px}
+#travel-app #trip-error{margin-bottom:12px;background:#fff0ec;border-left:3px solid #a03b24;padding:10px 13px;color:#8d281e}
+.trip-columns{display:grid;grid-template-columns:minmax(387px,.94fr) minmax(0,1.12fr);align-items:start;gap:22px}
+.trip-inputs,#trip-report,#travel-saved{display:grid;align-content:start;gap:13px;min-width:0}
+#travel-app .trip-section{background:#fff;border:1px solid var(--border);border-radius:12px;padding:16px 18px}
+#travel-app .trip-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 12px}
+#travel-app .wide{grid-column:1/-1}
+#travel-app label{color:#42596a;font-size:13px}
+#travel-app label>span{font-size:12px;color:#637889;margin-left:6px}
+#travel-app input:not([type=checkbox]),#travel-app textarea{display:block;width:100%;box-sizing:border-box;border:1px solid #c9d6e0;border-radius:6px;background:#fcfdff;padding:8px;color:#1d334c;font:400 14px/1.45 "Microsoft YaHei",sans-serif;height:39px;margin-top:4px}
+#travel-app input[type=datetime-local]{font-size:13px;padding:6px 4px}
+#travel-app input[data-ticket=number]{text-transform:uppercase}
+#travel-app :focus-visible,#travel-nav :focus-visible,#ticket-map-caption :focus-visible{outline:2px solid var(--sea);outline-offset:2px}
+#travel-app #trip-limits summary{cursor:pointer;position:relative;font-size:13px;color:var(--navy);padding:8px 3px 0 0;display:inline-flex;align-items:center;gap:7px}
+#travel-app #trip-limits summary:after{position:static;width:5px;height:5px;transform:rotate(45deg) translateY(-2px);border-width:0 1.5px 1.5px 0}
+#travel-app #trip-limits[open] summary:after{transform:rotate(225deg)}
+#trip-limits[open] .trip-grid{margin-top:8px}
+#travel-app .trip-check{display:flex;align-items:center;gap:7px;cursor:pointer;margin-top:11px;line-height:1.45}
+#travel-app input[type=checkbox]{accent-color:var(--sea);width:16px;height:16px;margin:0;flex:none}
+#travel-app .visit{border-top:1px solid #e0e7ed;padding-top:9px;margin-top:12px}
+#travel-app .visit .trip-caption{margin-bottom:6px}
+#travel-app .visit-num{font-size:13px;color:var(--sea);font-weight:600}
+#travel-app .trip-hero{background:linear-gradient(120deg,#203d60,#28576a);color:white;padding:22px;border-radius:13px;overflow:hidden}
+#travel-app .trip-hero h3{font-size:20px;color:white;margin:0 0 8px}
+#travel-app .trip-hero small{font-size:12px;letter-spacing:.08em;color:#d7e7ed}
+#travel-app .trip-hero p{color:#e3eff5;margin:8px 0}
+#travel-app .trip-hero .route-pair{display:flex;align-items:center;justify-content:space-between;gap:14px;margin:16px 0}
+#travel-app .city-time{display:grid;line-height:1.2;gap:6px}
+#travel-app .city-time:last-child{text-align:right}
+#travel-app .city-time strong{font-size:clamp(24px,2vw,32px);font-variant-numeric:tabular-nums}
+#travel-app .rail-line{flex:1;display:grid;text-align:center;gap:7px;font:600 15px "Microsoft YaHei",sans-serif}
+#travel-app .rail-line:after{content:"";height:5px;margin:0 6px;border:solid #b8d7e3;border-width:0 1.5px 1.5px 0;transform:skewX(35deg)}
+#travel-app .trip-hero .ticket-stub{border-top:1px dashed #ffffff75;margin-top:14px;padding-top:14px;line-height:1.65}
+#travel-app .trip-outcome{background:#ecf7f3;border:1px solid #bcded2;border-radius:11px;padding:15px 16px;color:#105b4d}
+#travel-app .trip-outcome h3{color:inherit;margin-bottom:5px;font-size:17px}
+#travel-app .trip-outcome.conflict{background:#fff0ec;border-color:#efc2b5;color:#912f1d}
+#travel-app .trip-outcome.warning,#travel-app .trip-outcome.unverified{background:#fff6e6;border-color:#f0d3a3;color:#764912}
+#travel-app .trip-outcome p+p{margin-top:5px}
+#travel-app .trip-kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:8px 0 14px}
+#travel-app .trip-kpis div{border-radius:8px;background:#f1f5f9;padding:10px}
+#travel-app .trip-kpis span{color:var(--dim);display:block;font-size:12px}
+#travel-app .trip-kpis strong{font:600 17px/1.5 "Microsoft YaHei",sans-serif;color:var(--ink);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+/* The setup guide is separate from the time-stamped journey timeline. */
+#travel-app .trip-title-line{display:flex;align-items:center;gap:10px}
+#trip-beta{font:600 12px/1.5 "Microsoft YaHei",sans-serif;letter-spacing:.04em;color:#255e66;background:#e5f2f2;border:1px solid #c4dfdf;border-radius:5px;padding:1px 7px;white-space:nowrap}
+#travel-app #trip-guide{padding:20px 23px}
+.guide-list{list-style:none;margin:5px 0 0;padding:0}
+.guide-list li{display:grid;grid-template-columns:38px minmax(0,1fr);gap:14px;align-items:start;padding:18px 0}
+.guide-list li+li{border-top:1px solid #e8eef2}
+.guide-list svg{display:block;width:38px;height:38px;padding:8px;fill:none;stroke:#355a81;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round;background:#eef3fa;border-radius:9px}
+.guide-list strong{display:block;font-size:15px;line-height:1.4;color:var(--ink)}
+#travel-app .guide-list p{color:var(--dim);margin-top:4px;font-size:13px;line-height:1.65}
+#travel-app #trip-sample{display:flex;align-items:center;justify-content:flex-start;gap:12px;width:100%;padding:11px 13px;margin-top:4px;background:#f2f6f9;border:1px solid #dce6ed;text-align:left;color:#314d68;font:500 13px/1.55 "Microsoft YaHei",sans-serif}
+#travel-app #trip-sample:hover{background:#e9f1f7;border-color:#b8ccd9}
+#trip-sample .sample-label{white-space:nowrap;color:#516779}
+#trip-sample .sample-route{border-left:1px solid #c9d6df;padding-left:12px;overflow-wrap:anywhere}
+#trip-sample .sample-route b{margin-right:4px;font-variant-numeric:tabular-nums}
+#trip-sample .sample-action{flex:none;white-space:nowrap;color:#225765;font-weight:600;margin-left:auto}
+#trip-sample .sample-action span{margin-left:3px}
+@media(max-width:1100px){
+  #travel-app #trip-guide{padding:16px}
+  .guide-list li{gap:11px;padding:15px 0}
+  #travel-app #trip-sample{gap:8px;padding:10px}
+  #trip-sample .sample-route{padding-left:8px}
+}
+@media(max-width:550px){
+  #travel-app #trip-guide{padding:14px}
+  .guide-list li{grid-template-columns:32px minmax(0,1fr);gap:10px;padding:13px 0}
+  .guide-list svg{width:32px;height:32px;padding:6px}
+  #travel-app #trip-sample{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 6px;padding:9px 11px}
+  #trip-sample .sample-route{grid-column:1;border:0;padding:0}
+  #trip-sample .sample-label{font-size:12px}
+  #trip-sample .sample-action{grid-column:2;grid-row:1 / span 2}
+}
+#travel-app .trip-line{display:flex;align-items:start;gap:10px}
+#travel-app .trip-line .line-main{overflow-wrap:anywhere}
+#travel-app .visit .trip-caption{row-gap:4px}
+#travel-app .trip-section>.trip-actions:not(:first-child){margin-top:8px}
+#travel-app .trip-line time{flex:none;width:78px;color:var(--navy);font-size:14px;font-weight:600;line-height:1.5;font-variant-numeric:tabular-nums}
+#travel-app .trip-line .line-main{position:relative;border-left:2px solid #ccd9e3;padding:0 0 14px 17px;flex:1}
+#travel-app .trip-line .line-main:before{content:"";position:absolute;top:5px;left:-6px;width:10px;height:10px;background:white;border:2px solid var(--navy);border-radius:50%}
+#travel-app .trip-line.rail .line-main:before{border-color:#62418c;background:#62418c}
+#travel-app .trip-line.rail strong{color:#59338b}
+#travel-app .trip-line.visit-step strong{color:var(--sea)}
+#travel-app .trip-line:last-child .line-main{border-color:transparent;padding-bottom:0}
+#travel-app .trip-line small{display:block;color:var(--dim);font-size:13px;line-height:1.45}
+#travel-app .trip-line strong{font-size:14px;line-height:1.5;display:block}
+#travel-app .simulator{display:flex;flex-wrap:wrap;align-items:end;gap:8px;margin-top:14px;padding-top:12px;border-top:1px solid #e1e8ee}
+#travel-app .simulator input{width:116px}
+#travel-app .simulator label{margin-right:auto}
+#travel-app .save-box{display:flex;flex-wrap:wrap;align-items:center;gap:8px;justify-content:space-between}
+#travel-app .save-box button{margin-left:auto}
+#travel-app .trip-list-row{display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+#travel-app .trip-list-row>div:first-child{flex:1 1 270px}
+#travel-app .trip-list-row+.trip-list-row{margin-top:10px}
+#travel-app dialog{border:1px solid #cddbe3;box-shadow:0 15px 60px #15213840;padding:23px;border-radius:16px;width:min(630px,94vw);max-height:90dvh;overflow:auto;color:var(--ink);overscroll-behavior:contain}
+#travel-app dialog::backdrop{background:#10233669;backdrop-filter:blur(2px)}
+#travel-app .close-dialog{font:24px/1 system-ui;padding:4px 8px 7px}
+#travel-app textarea#import-text{height:164px;resize:vertical;margin:14px 0;line-height:1.7}
+#travel-app #import-ai-label{margin:0 0 0 auto}
+#travel-app #import-privacy,#travel-app #import-status{font-size:13px;margin:10px 0;color:#53687a}
+#travel-app #import-status.alert{color:#9f321f}
+#travel-app .import-field{background:#f4f7fa;border-radius:8px;padding:10px 12px;margin-bottom:8px;overflow-wrap:anywhere;display:grid;grid-template-columns:18px 80px minmax(0,1fr);align-items:center;gap:4px 9px}
+#travel-app .import-field small{grid-column:2/-1;color:#52667a}
+#travel-app .import-field strong{color:#1c3d55}
+#travel-app .import-field del{color:#836350;margin-right:6px}
+#travel-app .import-warn{font-size:13px;color:#87441b;line-height:1.6}
+#travel-app .import-status{border:1px solid #d0dae0;padding:12px;border-radius:8px;margin:12px 0}
+#travel-app .drag{outline:3px dashed #2f7272;outline-offset:-10px}
+.search-panel.is-trips{align-content:start;background:#f8fafd}
+.search-panel.is-trips:before{background:#f8fafc}
+.search-panel.is-leg #form .journey,.search-panel.is-leg #form .controls{display:none}
+.search-panel.is-leg .map-tools .picks,.search-panel.is-leg #center-pick{display:none}
+.search-panel.is-leg #map-hint{font-size:0}
+.search-panel.is-leg #map-hint:after{content:"接驳路线预览";font-size:12px}
+@media(min-width:881px){
+  .search-panel.is-leg #itinerary{background:white!important}
+  .search-panel.is-leg #form{min-height:540px}
+}
+@media(max-width:1010px){
+ .trip-columns{gap:14px;grid-template-columns:minmax(345px,1fr) minmax(0,1fr)}
+ #travel-app .trip-section{padding:14px}
+}
+@media(max-width:850px){
+ .trip-columns{grid-template-columns:1fr}
+ #travel-nav{gap:15px}
+ #travel-nav button{font-size:14px;gap:5px}
+ #travel-nav #chat-toggle span{display:none}
+ #travel-app #trip-report{scroll-margin-top:10px}
+}
+@media(max-width:550px){
+ #travel-nav{gap:6px;justify-content:space-between}
+ #travel-nav button{font-size:13px;gap:4px;padding-inline:0}
+ #travel-nav svg{width:15px;height:15px}
+ #travel-nav button[data-view] svg{display:none}
+ #travel-nav #chat-toggle{margin:0}
+ #travel-app .trip-head{align-items:flex-start}
+ #travel-app h2{font-size:20px}
+ #travel-app .trip-grid{grid-template-columns:minmax(0,1fr)}
+ #travel-app .trip-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #travel-app .trip-caption{gap:5px}
+ #travel-app .trip-caption .link{padding-inline:2px}
+ #travel-app .trip-muted{font-size:13px}
+ #travel-app dialog{padding:17px}
+ #travel-app .import-field{grid-template-columns:18px 62px minmax(0,1fr)}
+ #travel-app #import-ai-label{width:100%;margin:5px 0 0}
+ #travel-app .trip-line time{width:65px;font-size:12px}
+ #travel-app .trip-line .line-main{padding-left:12px}
+ #travel-app .trip-section{padding:13px 12px}
+ #travel-app .trip-hero{padding:15px}
+ #travel-app .trip-actions{gap:7px}
+ #travel-app .trip-actions .soft{padding:6px 9px}
+}
+/* Keep the primary action in view on short laptop screens. */
+@media(min-width:881px) and (max-height:750px){
+  .is-trips #travel-nav{margin-bottom:12px}
+  #travel-app .trip-head{margin-bottom:12px}
+  .trip-inputs{gap:10px}
+  #travel-app .trip-inputs .trip-section{padding-block:13px}
+  #travel-app .trip-inputs .trip-caption{margin-bottom:8px}
+}
+@media(max-width:550px){
+  #travel-app .trip-head{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px 8px;align-items:center}
+  #travel-app .trip-head>div:first-child{display:contents}
+  #travel-app .trip-head .trip-actions{grid-area:1/2}
+  #trip-context{grid-column:1/-1}
+  #trip-sample .sample-route{white-space:nowrap}
+}
+@media(max-width:370px){
+  #travel-app #trip-sample{font-size:12px;padding-inline:8px}
+  #trip-sample .sample-route b{margin-right:1px}
+  #trip-sample .sample-action span{display:none}
+  #travel-app #trip-new{font-size:12px;padding-inline:6px}
+}

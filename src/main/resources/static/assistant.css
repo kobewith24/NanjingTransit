@@ -1,0 +1,59 @@
+/* Compact, optional controls for the existing desktop and mobile-web planner. */
+#assistant, #journey-limits{position:relative;color:var(--navy);font-size:14px}
+#assistant{margin-bottom:14px;border:1px solid #cbd9de;background:#f1f7f7;border-radius:10px}
+#assistant summary,#journey-limits summary{display:flex;align-items:center;position:relative;gap:9px;min-height:32px;line-height:1.4}
+#assistant>summary{padding:10px 14px;color:#21595a}
+#assistant>summary svg{flex-shrink:0}
+#assistant>summary b{white-space:nowrap;font-size:15px}
+#assistant summary::after,#journey-limits summary::after{position:static;width:7px;height:7px;flex-shrink:0;margin:0 4px 3px 2px;color:currentColor}
+#assistant[open]>summary::after,#journey-limits[open]>summary::after,#ask-history[open]>summary::after{transform:rotate(225deg);margin-top:5px}
+#assistant-lead{color:#526675;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:13px}
+.assistant-trigger{margin-left:auto;font-size:13px;white-space:nowrap}
+.assistant-trigger::after{content:"展开"}
+#assistant[open] .assistant-trigger::after{content:"收起"}
+.assistant-body{padding:0 14px 11px}
+#ask-form{display:flex;gap:8px;min-width:0}
+#ask-form .ask-label{width:1px;height:1px;clip-path:inset(50%);position:absolute;overflow:hidden}
+#assistant button{font:inherit;color:#235b5e;background:#fff;border:1px solid #c0d6d7;border-radius:6px;line-height:1.4;padding:5px 10px}
+#assistant button:hover{background:#deeded}
+#ask-text{min-width:0;width:100%;border-radius:7px;border:1px solid #adcbce;padding:10px 12px;background:white;font:inherit;font-size:15px;color:var(--deep)}
+#assistant #ask-send{background:#1e6261;color:white;border-color:#1e6261;font-weight:600;min-width:80px;white-space:nowrap}
+#assistant #ask-send:hover{background:#174e4e}
+.assistant-actions,#ask-chips,#ask-choices{display:flex;align-items:center;flex-wrap:wrap;gap:6px}
+.assistant-actions{margin-top:9px;font-size:13px;color:#3c575f}
+#ask-chips{margin-right:auto}
+#ask-ai-label,.rail-required{display:flex;align-items:center;gap:6px}
+#ask-ai,#need-rail{margin:0;accent-color:#216262}
+#assistant #ask-reset{background:transparent;border-color:transparent;color:#606c75}
+#ask-reply:not(:empty){margin-top:10px;padding:8px 12px;background:white;border-radius:7px;line-height:1.6;color:var(--deep);overflow-wrap:anywhere}
+#ask-reply[data-error=true]{color:var(--red)}
+#ask-reply small{display:block;font-size:12px;color:#536779}
+#ask-reply .ask-summary{font-size:13px;margin-bottom:2px;color:#1e6061;font-weight:600}
+#ask-choices:not(:empty){margin-top:9px}
+#ask-choices .schedules{overflow:auto;max-height:205px;width:100%;border-radius:6px;background:white}
+#ask-choices table{border-collapse:collapse;text-align:left;width:100%;font-size:13px}
+#ask-choices td,#ask-choices th{padding:6px 9px;white-space:nowrap;border-bottom:1px solid #e7eded}
+#ask-choices th{position:sticky;top:0;background:#e5efee}
+#ask-history{font-size:13px;margin-top:4px}
+#ask-history ol{list-style:none;padding:0;margin:0;max-height:180px;overflow:auto;overscroll-behavior:contain}
+#ask-history li{border-top:1px solid #d7e5e7;padding:6px 0;overflow-wrap:anywhere}
+#ask-history li span{display:block;color:#485c69}
+#journey-limits{grid-column:1/-1;margin-block:-4px}
+#journey-limits summary{font-size:13px;font-weight:600}
+#limit-badge{margin-left:auto;color:#235d60;font-size:12px;font-weight:400}
+.limit-grid{display:grid;grid-template-columns:minmax(0,1fr) 78px;gap:8px;margin-block:4px 9px}
+.limit-grid label,.rail-required{min-width:0;font-size:13px;color:var(--muted)}
+.limit-grid input{display:block;width:100%;margin-top:4px;border-radius:7px;min-width:0;box-sizing:border-box;font:inherit;font-size:13px;height:37px;padding:0 6px;color:var(--deep);border:1px solid #caced6;background:#f8f9fb}
+#assistant :focus-visible,#journey-limits :focus-visible{outline:2px solid #257677;outline-offset:2px}
+@media(max-width:640px){
+  #assistant>summary{padding:10px;gap:6px}
+  #assistant-lead{font-size:12px}
+  .assistant-body{padding:0 9px 9px}
+  #assistant #ask-send{min-width:59px;padding-inline:9px}
+  #ask-text{font-size:16px;padding-inline:8px}
+  #assistant button{min-height:35px;padding-inline:8px}
+  #ask-chips{width:100%}
+  #ask-ai-label{min-height:32px}
+  #assistant #ask-reset{margin-left:auto}
+  .limit-grid{grid-template-columns:1fr}
+}

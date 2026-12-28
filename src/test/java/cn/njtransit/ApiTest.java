@@ -19,6 +19,17 @@ class ApiTest {
     }
 
     @Autowired MockMvc mvc;
+    @Test void normalEntryAllowsOnlyTheLocalReplayStatusCheck() throws Exception {
+        mvc.perform(get("/api/status").header("Origin","http://127.0.0.1:8766"))
+            .andExpect(status().isOk())
+            .andExpect(header().string("Access-Control-Allow-Origin","http://127.0.0.1:8766"))
+            .andExpect(jsonPath("$.demo").value(false));
+        mvc.perform(get("/api/status").header("Origin","https://example.org"))
+            .andExpect(status().isForbidden());
+        mvc.perform(get("/api/map/names").param("q","明故宫").header("Origin","http://127.0.0.1:8766"))
+            .andExpect(header().doesNotExist("Access-Control-Allow-Origin"));
+    }
+
     @Test void forecastFromMapHasRequestedDeparture() throws Exception {
         mvc.perform(get("/api/routes").param("mode","forecast").param("departure","2030-05-06T08:10")
                .param("origin","wgs:118.814608,32.041328").param("destination","wgs:118.790700,32.045200"))

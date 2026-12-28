@@ -98,6 +98,20 @@ final class RailService {
         var key=new Key(date,city(from),city(to));
         if(key.fromCity().equals(key.toCity()))throw new IllegalArgumentException("请选择不同城市的国铁站");
         var result=find(key,observed,budget,notes);
+        return renderSchedule(from,to,date,result,notes);
+    }
+
+    Schedule archiveSchedule(String from,String to,LocalDate date,Instant observed) {
+        var key=new Key(date,city(from),city(to));
+        var table=archived.get(key);
+        return renderSchedule(from,to,date,new Lookup(table==null ? EMPTY : table,
+                table==null?"offline":"archive",observed),new LinkedHashSet<>());
+    }
+
+    int entryMinutes() { return entry/60; }
+    int exitMinutes() { return exit/60; }
+
+    private Schedule renderSchedule(String from,String to,LocalDate date,Lookup result,Set<String> notes) {
         var rows=new ArrayList<Departure>();
         for(var link:result.table.links()) {
             var a=link.pair().from();

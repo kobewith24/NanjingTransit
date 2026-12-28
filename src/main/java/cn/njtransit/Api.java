@@ -30,8 +30,10 @@ class Api {
         return network.suggestions(q);
     }
 
+    // The archive page checks this public, read-only endpoint only on exit.
+    @CrossOrigin(origins={"http://127.0.0.1:8766","http://localhost:8766"})
     @GetMapping("/status")
-    Map<String,Object> status() { return Map.of("status","UP","version","v1.3.1","cityRoutingConfigured",!demo && amap.configured(),"city","南京",
+    Map<String,Object> status() { return Map.of("status","UP","version","v1.4.3","cityRoutingConfigured",!demo && amap.configured(),"city","南京",
             "demo",demo,"rail",railService.status(),"coachDates",calendars.snapshot().dates(),"coachRefreshFailed",calendars.failed()); }
 
     @GetMapping("/rail/trains")
@@ -45,9 +47,17 @@ class Api {
     ResponseEntity<Model.Result> routes(@RequestParam(defaultValue="明故宫") String origin,
             @RequestParam(defaultValue="总统府") String destination,@RequestParam(defaultValue="live") String mode,
             @RequestParam(defaultValue="") String departure,@RequestParam(defaultValue="5000") int maxWalk,
-            @RequestParam(defaultValue="fast") String preference,@RequestParam(defaultValue="auto") String rail) {
+            @RequestParam(defaultValue="fast") String preference,@RequestParam(defaultValue="auto") String rail,
+            @RequestParam(defaultValue="") String arriveBy,@RequestParam(required=false) Integer maxTransfers) {
+        java.time.Instant deadline;
+        try {
+            deadline = arriveBy.isBlank() ? null : java.time.LocalDateTime.parse(arriveBy).atZone(Planner.ZONE).toInstant();
+        } catch (java.time.DateTimeException invalid) {
+            throw new IllegalArgumentException("最晚到达时间应为北京时间，例如 2026-12-14T18:15");
+        }
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())
-                .body(service.plan(origin.strip(),destination.strip(),mode,departure,maxWalk,preference,rail));
+                .body(service.plan(origin.strip(),destination.strip(),mode,departure,maxWalk,preference,rail,
+                        new Planner.Limits(deadline, maxTransfers)));
     }
 
     @ExceptionHandler(SearchBusy.class)

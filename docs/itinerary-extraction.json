@@ -1,0 +1,1162 @@
+{
+  "scope": "synthetic regression, no user logs or OCR. Exact match over evaluated slots, excluding the descriptive activity name.",
+  "fixtureSha256": "59b97f86cb024ec60101a47ff299c7b1232f9dc97bf4f4c16a12abdc44d51a14",
+  "counts": {
+    "ticket-rules": {
+      "n": 6,
+      "exact": 6,
+      "usedAi": 0
+    },
+    "notice-rules": {
+      "n": 12,
+      "exact": 10,
+      "usedAi": 0
+    },
+    "notice-automatic": {
+      "n": 12,
+      "exact": 12,
+      "usedAi": 7
+    },
+    "notice-model": {
+      "n": 12,
+      "exact": 11,
+      "usedAi": 12
+    },
+    "change-rules": {
+      "n": 12,
+      "exact": 12,
+      "usedAi": 0
+    },
+    "change-automatic": {
+      "n": 12,
+      "exact": 12,
+      "usedAi": 5
+    },
+    "change-model": {
+      "n": 12,
+      "exact": 12,
+      "usedAi": 12
+    }
+  },
+  "rows": [
+    {
+      "id": "I01",
+      "kind": "ticket",
+      "policy": "rules",
+      "usedAi": false,
+      "status": 200,
+      "ms": 31,
+      "fields": {
+        "number": "C3868",
+        "from": "扬州站",
+        "to": "南京站",
+        "date": "2026-12-14",
+        "departure": "16:45"
+      },
+      "differences": {},
+      "ok": true
+    },
+    {
+      "id": "I02",
+      "kind": "ticket",
+      "policy": "rules",
+      "usedAi": false,
+      "status": 200,
+      "ms": 0,
+      "fields": {
+        "number": "G7431",
+        "from": "南京南站",
+        "to": "常州北站",
+        "date": "2026-12-14",
+        "departure": "08:55"
+      },
+      "differences": {},
+      "ok": true
+    },
+    {
+      "id": "I03",
+      "kind": "ticket",
+      "policy": "rules",
+      "usedAi": false,
+      "status": 200,
+      "ms": 0,
+      "fields": {
+        "number": "D182",
+        "from": "常州站",
+        "to": "南京站",
+        "date": "2026-12-14",
+        "departure": "23:19",
+        "arrival": "2026-12-15T00:31"
+      },
+      "differences": {},
+      "ok": true
+    },
+    {
+      "id": "I04",
+      "kind": "ticket",
+      "policy": "rules",
+      "usedAi": false,
+      "status": 200,
+      "ms": 0,
+      "fields": {
+        "number": "C426",
+        "from": "扬州站",
+        "to": "南京站",
+        "date": "2026-12-14",
+        "departure": "16:50"
+      },
+      "differences": {},
+      "ok": true
+    },
+    {
+      "id": "I05",
+      "kind": "ticket",
+      "policy": "rules",
+      "usedAi": false,
+      "status": 200,
+      "ms": 0,
+      "fields": {
+        "number": "G7469",
+        "from": "扬州东站",
+        "to": "南京南站",
+        "date": "2026-12-14"
+      },
+      "differences": {},
+      "ok": true
+    },
+    {
+      "id": "I06",
+      "kind": "ticket",
+      "policy": "rules",
+      "usedAi": false,
+      "status": 200,
+      "ms": 15,
+      "fields": {
+        "number": "C3868",
+        "from": "扬州站",
+        "to": "南京站",
+        "date": "2026-12-14",
+        "departure": "16:45",
+        "arrival": "2026-12-14T17:35"
+      },
+      "differences": {},
+      "ok": true
+    },
+    {
+      "id": "I07",
+      "kind": "notice",
+      "policy": "rules",
+      "usedAi": false,
+      "status": 200,
+      "ms": 0,
+      "fields": {
+        "place": "总统府",
+        "advance": "15",
+        "at": "2026-12-14T18:15"
+      },
+      "differences": {},
+      "ok": true
+    },
+    {
+      "id": "I07",
+      "kind": "notice",
+      "policy": "automatic",
+      "usedAi": false,
+      "status": 200,
+      "ms": 0,
+      "fields": {
+        "place": "总统府",
+        "advance": "15",
+        "at": "2026-12-14T18:15"
+      },
+      "differences": {},
+      "ok": true
+    },
+    {
+      "id": "I07",
+      "kind": "notice",
+      "policy": "model",
+      "usedAi": true,
+      "status": 200,
+      "ms": 1344,
+      "fields": {
+        "place": "总统府",
+        "advance": "15",
+        "at": "2026-12-14T18:15"
+      },
+      "differences": {},
+      "ok": true
+    },
+    {
+      "id": "I08",
+      "kind": "notice",
+      "policy": "rules",
+      "usedAi": false,
+      "status": 200,
+      "ms": 0,
+      "fields": {
+        "place": "明故宫",
+        "duration": "60",
+        "at": "2026-12-14T18:30"
+      },
+      "differences": {},
+      "ok": true
+    },
+    {
+      "id": "I08",
+      "kind": "notice",
+      "policy": "automatic",
+      "usedAi": true,
+      "status": 200,
+      "ms": 985,
+      "fields": {
+        "place": "明故宫",
+        "duration": "60",
+        "at": "2026-12-14T18:30"
+      },
+      "differences": {},
+      "ok": true
+    },
+    {
+      "id": "I08",
+      "kind": "notice",
+      "policy": "model",
+      "usedAi": true,
+      "status": 200,
+      "ms": 875,
+      "fields": {
+        "place": "明故宫",
+        "duration": "60",
+        "at": "2026-12-14T18:30"
+      },
+      "differences": {},
+      "ok": true
+    },
+    {
+      "id": "I09",
+      "kind": "notice",
+      "policy": "rules",
+      "usedAi": false,
+      "status": 200,
+      "ms": 0,
+      "fields": {
+        "place": "南京南站",
+        "at": "2026-12-14T09:20",
+        "advance": "20"
+      },
+      "differences": {},
+      "ok": true
+    },
+    {
+      "id": "I09",
+      "kind": "notice",
+      "policy": "automatic",
+      "usedAi": true,
+      "status": 200,
+      "ms": 937,
+      "fields": {
+        "place": "南京南站",
+        "at": "2026-12-14T09:20",
+        "advance": "20"
+      },
+      "differences": {},
+      "ok": true
+    },
+    {
+      "id": "I09",
+      "kind": "notice",
+      "policy": "model",
+      "usedAi": true,
+      "status": 200,
+      "ms": 922,
+      "fields": {
+        "place": "南京南站",
+        "at": "2026-12-14T09:20",
+        "advance": "20"
+      },
+      "differences": {},
+      "ok": true
+    },
+    {
+      "id": "I10",
+      "kind": "notice",
+      "policy": "rules",
+      "usedAi": false,
+      "status": 200,
+      "ms": 16,
+      "fields": {
+        "place": "南京站",
+        "duration": "30",
+        "at": "2026-12-14T08:30"
+      },
+      "differences": {},
+      "ok": true
+    },
+    {
+      "id": "I10",
+      "kind": "notice",
+      "policy": "automatic",
+      "usedAi": false,
+      "status": 200,
+      "ms": 0,
+      "fields": {
+        "place": "南京站",
+        "duration": "30",
+        "at": "2026-12-14T08:30"
+      },
+      "differences": {},
+      "ok": true
+    },
+    {
+      "id": "I10",
+      "kind": "notice",
+      "policy": "model",
+      "usedAi": true,
+      "status": 200,
+      "ms": 843,
+      "fields": {
+        "place": "南京站",
+        "duration": "30",
+        "at": "2026-12-14T08:30"
+      },
+      "differences": {},
+      "ok": true
+    },
+    {
+      "id": "I11",
+      "kind": "notice",
+      "policy": "rules",
+      "usedAi": false,
+      "status": 200,
+      "ms": 16,
+      "fields": {
+        "place": "扬州市图书馆",
+        "duration": "60",
+        "at": "2026-12-14T14:20"
+      },
+      "differences": {},
+      "ok": true
+    },
+    {
+      "id": "I11",
+      "kind": "notice",
+      "policy": "automatic",
+      "usedAi": false,
+      "status": 200,
+      "ms": 0,
+      "fields": {
+        "place": "扬州市图书馆",
+        "duration": "60",
+        "at": "2026-12-14T14:20"
+      },
+      "differences": {},
+      "ok": true
+    },
+    {
+      "id": "I11",
+      "kind": "notice",
+      "policy": "model",
+      "usedAi": true,
+      "status": 200,
+      "ms": 937,
+      "fields": {
+        "place": "扬州市图书馆",
+        "duration": "60",
+        "at": "2026-12-14T14:20"
+      },
+      "differences": {},
+      "ok": true
+    },
+    {
+      "id": "I12",
+      "kind": "notice",
+      "policy": "rules",
+      "usedAi": false,
+      "status": 200,
+      "ms": 0,
+      "fields": {
+        "place": "南京站",
+        "advance": "10",
+        "at": "2026-12-14T17:30"
+      },
+      "differences": {},
+      "ok": true
+    },
+    {
+      "id": "I12",
+      "kind": "notice",
+      "policy": "automatic",
+      "usedAi": true,
+      "status": 200,
+      "ms": 922,
+      "fields": {
+        "place": "南京站",
+        "advance": "10",
+        "at": "2026-12-14T17:30"
+      },
+      "differences": {},
+      "ok": true
+    },
+    {
+      "id": "I12",
+      "kind": "notice",
+      "policy": "model",
+      "usedAi": true,
+      "status": 200,
+      "ms": 922,
+      "fields": {
+        "place": "南京站",
+        "advance": "10",
+        "at": "2026-12-14T17:30"
+      },
+      "differences": {},
+      "ok": true
+    },
+    {
+      "id": "I13",
+      "kind": "notice",
+      "policy": "rules",
+      "usedAi": false,
+      "status": 200,
+      "ms": 0,
+      "fields": {
+        "place": "明故宫",
+        "at": "2026-12-14T15:30"
+      },
+      "differences": {},
+      "ok": true
+    },
+    {
+      "id": "I13",
+      "kind": "notice",
+      "policy": "automatic",
+      "usedAi": false,
+      "status": 200,
+      "ms": 0,
+      "fields": {
+        "place": "明故宫",
+        "at": "2026-12-14T15:30"
+      },
+      "differences": {},
+      "ok": true
+    },
+    {
+      "id": "I13",
+      "kind": "notice",
+      "policy": "model",
+      "usedAi": true,
+      "status": 200,
+      "ms": 860,
+      "fields": {
+        "place": "明故宫",
+        "duration": "30",
+        "at": "2026-12-14T15:30"
+      },
+      "differences": {
+        "duration": {
+          "want": null,
+          "got": "30"
+        }
+      },
+      "ok": false
+    },
+    {
+      "id": "I14",
+      "kind": "notice",
+      "policy": "rules",
+      "usedAi": false,
+      "status": 200,
+      "ms": 0,
+      "fields": {
+        "place": "总统府"
+      },
+      "differences": {
+        "at": {
+          "want": "2026-12-14T16:00",
+          "got": null
+        }
+      },
+      "ok": false
+    },
+    {
+      "id": "I14",
+      "kind": "notice",
+      "policy": "automatic",
+      "usedAi": true,
+      "status": 200,
+      "ms": 875,
+      "fields": {
+        "place": "总统府",
+        "at": "2026-12-14T16:00"
+      },
+      "differences": {},
+      "ok": true
+    },
+    {
+      "id": "I14",
+      "kind": "notice",
+      "policy": "model",
+      "usedAi": true,
+      "status": 200,
+      "ms": 828,
+      "fields": {
+        "place": "总统府",
+        "at": "2026-12-14T16:00"
+      },
+      "differences": {},
+      "ok": true
+    },
+    {
+      "id": "I15",
+      "kind": "notice",
+      "policy": "rules",
+      "usedAi": false,
+      "status": 200,
+      "ms": 0,
+      "fields": {
+        "place": "南京南站",
+        "at": "2026-12-14T10:00"
+      },
+      "differences": {},
+      "ok": true
+    },
+    {
+      "id": "I15",
+      "kind": "notice",
+      "policy": "automatic",
+      "usedAi": true,
+      "status": 200,
+      "ms": 875,
+      "fields": {
+        "place": "南京南站",
+        "at": "2026-12-14T10:00"
+      },
+      "differences": {},
+      "ok": true
+    },
+    {
+      "id": "I15",
+      "kind": "notice",
+      "policy": "model",
+      "usedAi": true,
+      "status": 200,
+      "ms": 828,
+      "fields": {
+        "place": "南京南站",
+        "at": "2026-12-14T10:00"
+      },
+      "differences": {},
+      "ok": true
+    },
+    {
+      "id": "I16",
+      "kind": "notice",
+      "policy": "rules",
+      "usedAi": false,
+      "status": 200,
+      "ms": 15,
+      "fields": {
+        "place": "明故宫"
+      },
+      "differences": {
+        "at": {
+          "want": "2026-12-14T18:30",
+          "got": null
+        }
+      },
+      "ok": false
+    },
+    {
+      "id": "I16",
+      "kind": "notice",
+      "policy": "automatic",
+      "usedAi": true,
+      "status": 200,
+      "ms": 875,
+      "fields": {
+        "place": "明故宫",
+        "at": "2026-12-14T18:30"
+      },
+      "differences": {},
+      "ok": true
+    },
+    {
+      "id": "I16",
+      "kind": "notice",
+      "policy": "model",
+      "usedAi": true,
+      "status": 200,
+      "ms": 813,
+      "fields": {
+        "place": "明故宫",
+        "at": "2026-12-14T18:30"
+      },
+      "differences": {},
+      "ok": true
+    },
+    {
+      "id": "I17",
+      "kind": "notice",
+      "policy": "rules",
+      "usedAi": false,
+      "status": 200,
+      "ms": 0,
+      "fields": {
+        "place": "扬州市图书馆",
+        "advance": "15",
+        "at": "2026-12-08T09:30"
+      },
+      "differences": {},
+      "ok": true
+    },
+    {
+      "id": "I17",
+      "kind": "notice",
+      "policy": "automatic",
+      "usedAi": false,
+      "status": 200,
+      "ms": 16,
+      "fields": {
+        "place": "扬州市图书馆",
+        "advance": "15",
+        "at": "2026-12-08T09:30"
+      },
+      "differences": {},
+      "ok": true
+    },
+    {
+      "id": "I17",
+      "kind": "notice",
+      "policy": "model",
+      "usedAi": true,
+      "status": 200,
+      "ms": 875,
+      "fields": {
+        "place": "扬州市图书馆",
+        "advance": "15",
+        "at": "2026-12-08T09:30"
+      },
+      "differences": {},
+      "ok": true
+    },
+    {
+      "id": "I18",
+      "kind": "notice",
+      "policy": "rules",
+      "usedAi": false,
+      "status": 200,
+      "ms": 0,
+      "fields": {
+        "place": "南京站",
+        "at": "2026-12-14T10:00"
+      },
+      "differences": {},
+      "ok": true
+    },
+    {
+      "id": "I18",
+      "kind": "notice",
+      "policy": "automatic",
+      "usedAi": true,
+      "status": 200,
+      "ms": 843,
+      "fields": {
+        "place": "南京站",
+        "at": "2026-12-14T10:00"
+      },
+      "differences": {},
+      "ok": true
+    },
+    {
+      "id": "I18",
+      "kind": "notice",
+      "policy": "model",
+      "usedAi": true,
+      "status": 200,
+      "ms": 828,
+      "fields": {
+        "place": "南京站",
+        "at": "2026-12-14T10:00"
+      },
+      "differences": {},
+      "ok": true
+    },
+    {
+      "id": "I19",
+      "kind": "change",
+      "policy": "rules",
+      "usedAi": false,
+      "status": 200,
+      "ms": 0,
+      "fields": {
+        "place": "南京南站",
+        "at": "2026-12-14T17:45"
+      },
+      "differences": {},
+      "ok": true
+    },
+    {
+      "id": "I19",
+      "kind": "change",
+      "policy": "automatic",
+      "usedAi": true,
+      "status": 200,
+      "ms": 719,
+      "fields": {
+        "place": "南京南站",
+        "at": "2026-12-14T17:45"
+      },
+      "differences": {},
+      "ok": true
+    },
+    {
+      "id": "I19",
+      "kind": "change",
+      "policy": "model",
+      "usedAi": true,
+      "status": 200,
+      "ms": 672,
+      "fields": {
+        "place": "南京南站",
+        "at": "2026-12-14T17:45"
+      },
+      "differences": {},
+      "ok": true
+    },
+    {
+      "id": "I20",
+      "kind": "change",
+      "policy": "rules",
+      "usedAi": false,
+      "status": 200,
+      "ms": 16,
+      "fields": {
+        "place": "明故宫"
+      },
+      "differences": {},
+      "ok": true
+    },
+    {
+      "id": "I20",
+      "kind": "change",
+      "policy": "automatic",
+      "usedAi": false,
+      "status": 200,
+      "ms": 0,
+      "fields": {
+        "place": "明故宫"
+      },
+      "differences": {},
+      "ok": true
+    },
+    {
+      "id": "I20",
+      "kind": "change",
+      "policy": "model",
+      "usedAi": true,
+      "status": 200,
+      "ms": 609,
+      "fields": {
+        "place": "明故宫"
+      },
+      "differences": {},
+      "ok": true
+    },
+    {
+      "id": "I21",
+      "kind": "change",
+      "policy": "rules",
+      "usedAi": false,
+      "status": 200,
+      "ms": 0,
+      "fields": {
+        "advance": "20"
+      },
+      "differences": {},
+      "ok": true
+    },
+    {
+      "id": "I21",
+      "kind": "change",
+      "policy": "automatic",
+      "usedAi": false,
+      "status": 200,
+      "ms": 0,
+      "fields": {
+        "advance": "20"
+      },
+      "differences": {},
+      "ok": true
+    },
+    {
+      "id": "I21",
+      "kind": "change",
+      "policy": "model",
+      "usedAi": true,
+      "status": 200,
+      "ms": 672,
+      "fields": {
+        "advance": "20"
+      },
+      "differences": {},
+      "ok": true
+    },
+    {
+      "id": "I22",
+      "kind": "change",
+      "policy": "rules",
+      "usedAi": false,
+      "status": 200,
+      "ms": 0,
+      "fields": {
+        "at": "2026-12-14T18:30"
+      },
+      "differences": {},
+      "ok": true
+    },
+    {
+      "id": "I22",
+      "kind": "change",
+      "policy": "automatic",
+      "usedAi": true,
+      "status": 200,
+      "ms": 812,
+      "fields": {
+        "at": "2026-12-14T18:30"
+      },
+      "differences": {},
+      "ok": true
+    },
+    {
+      "id": "I22",
+      "kind": "change",
+      "policy": "model",
+      "usedAi": true,
+      "status": 200,
+      "ms": 750,
+      "fields": {
+        "at": "2026-12-14T18:30"
+      },
+      "differences": {},
+      "ok": true
+    },
+    {
+      "id": "I23",
+      "kind": "change",
+      "policy": "rules",
+      "usedAi": false,
+      "status": 200,
+      "ms": 16,
+      "fields": {
+        "at": "2026-12-14T19:00"
+      },
+      "differences": {},
+      "ok": true
+    },
+    {
+      "id": "I23",
+      "kind": "change",
+      "policy": "automatic",
+      "usedAi": true,
+      "status": 200,
+      "ms": 781,
+      "fields": {
+        "at": "2026-12-14T19:00"
+      },
+      "differences": {},
+      "ok": true
+    },
+    {
+      "id": "I23",
+      "kind": "change",
+      "policy": "model",
+      "usedAi": true,
+      "status": 200,
+      "ms": 766,
+      "fields": {
+        "at": "2026-12-14T19:00"
+      },
+      "differences": {},
+      "ok": true
+    },
+    {
+      "id": "I24",
+      "kind": "change",
+      "policy": "rules",
+      "usedAi": false,
+      "status": 200,
+      "ms": 0,
+      "fields": {
+        "at": "2026-12-15T14:00"
+      },
+      "differences": {},
+      "ok": true
+    },
+    {
+      "id": "I24",
+      "kind": "change",
+      "policy": "automatic",
+      "usedAi": false,
+      "status": 200,
+      "ms": 0,
+      "fields": {
+        "at": "2026-12-15T14:00"
+      },
+      "differences": {},
+      "ok": true
+    },
+    {
+      "id": "I24",
+      "kind": "change",
+      "policy": "model",
+      "usedAi": true,
+      "status": 200,
+      "ms": 781,
+      "fields": {
+        "at": "2026-12-15T14:00"
+      },
+      "differences": {},
+      "ok": true
+    },
+    {
+      "id": "I25",
+      "kind": "change",
+      "policy": "rules",
+      "usedAi": false,
+      "status": 200,
+      "ms": 0,
+      "fields": {
+        "place": "明故宫"
+      },
+      "differences": {},
+      "ok": true
+    },
+    {
+      "id": "I25",
+      "kind": "change",
+      "policy": "automatic",
+      "usedAi": true,
+      "status": 200,
+      "ms": 719,
+      "fields": {
+        "place": "明故宫"
+      },
+      "differences": {},
+      "ok": true
+    },
+    {
+      "id": "I25",
+      "kind": "change",
+      "policy": "model",
+      "usedAi": true,
+      "status": 200,
+      "ms": 687,
+      "fields": {
+        "place": "明故宫"
+      },
+      "differences": {},
+      "ok": true
+    },
+    {
+      "id": "I26",
+      "kind": "change",
+      "policy": "rules",
+      "usedAi": false,
+      "status": 200,
+      "ms": 0,
+      "fields": {
+        "at": "2026-12-14T19:30"
+      },
+      "differences": {},
+      "ok": true
+    },
+    {
+      "id": "I26",
+      "kind": "change",
+      "policy": "automatic",
+      "usedAi": true,
+      "status": 200,
+      "ms": 906,
+      "fields": {
+        "at": "2026-12-14T19:30"
+      },
+      "differences": {},
+      "ok": true
+    },
+    {
+      "id": "I26",
+      "kind": "change",
+      "policy": "model",
+      "usedAi": true,
+      "status": 200,
+      "ms": 953,
+      "fields": {
+        "at": "2026-12-14T19:30"
+      },
+      "differences": {},
+      "ok": true
+    },
+    {
+      "id": "I27",
+      "kind": "change",
+      "policy": "rules",
+      "usedAi": false,
+      "status": 200,
+      "ms": 0,
+      "fields": {
+        "advance": "10",
+        "at": "2026-12-14T19:00"
+      },
+      "differences": {},
+      "ok": true
+    },
+    {
+      "id": "I27",
+      "kind": "change",
+      "policy": "automatic",
+      "usedAi": false,
+      "status": 200,
+      "ms": 0,
+      "fields": {
+        "advance": "10",
+        "at": "2026-12-14T19:00"
+      },
+      "differences": {},
+      "ok": true
+    },
+    {
+      "id": "I27",
+      "kind": "change",
+      "policy": "model",
+      "usedAi": true,
+      "status": 200,
+      "ms": 813,
+      "fields": {
+        "advance": "10",
+        "at": "2026-12-14T19:00"
+      },
+      "differences": {},
+      "ok": true
+    },
+    {
+      "id": "I28",
+      "kind": "change",
+      "policy": "rules",
+      "usedAi": false,
+      "status": 200,
+      "ms": 0,
+      "fields": {
+        "duration": "45"
+      },
+      "differences": {},
+      "ok": true
+    },
+    {
+      "id": "I28",
+      "kind": "change",
+      "policy": "automatic",
+      "usedAi": false,
+      "status": 200,
+      "ms": 0,
+      "fields": {
+        "duration": "45"
+      },
+      "differences": {},
+      "ok": true
+    },
+    {
+      "id": "I28",
+      "kind": "change",
+      "policy": "model",
+      "usedAi": true,
+      "status": 200,
+      "ms": 703,
+      "fields": {
+        "duration": "45"
+      },
+      "differences": {},
+      "ok": true
+    },
+    {
+      "id": "I29",
+      "kind": "change",
+      "policy": "rules",
+      "usedAi": false,
+      "status": 200,
+      "ms": 0,
+      "fields": {
+        "place": "明故宫",
+        "at": "2026-12-14T18:50"
+      },
+      "differences": {},
+      "ok": true
+    },
+    {
+      "id": "I29",
+      "kind": "change",
+      "policy": "automatic",
+      "usedAi": false,
+      "status": 200,
+      "ms": 0,
+      "fields": {
+        "place": "明故宫",
+        "at": "2026-12-14T18:50"
+      },
+      "differences": {},
+      "ok": true
+    },
+    {
+      "id": "I29",
+      "kind": "change",
+      "policy": "model",
+      "usedAi": true,
+      "status": 200,
+      "ms": 922,
+      "fields": {
+        "place": "明故宫",
+        "at": "2026-12-14T18:50"
+      },
+      "differences": {},
+      "ok": true
+    },
+    {
+      "id": "I30",
+      "kind": "change",
+      "policy": "rules",
+      "usedAi": false,
+      "status": 200,
+      "ms": 0,
+      "fields": {
+        "advance": "0"
+      },
+      "differences": {},
+      "ok": true
+    },
+    {
+      "id": "I30",
+      "kind": "change",
+      "policy": "automatic",
+      "usedAi": false,
+      "status": 200,
+      "ms": 0,
+      "fields": {
+        "advance": "0"
+      },
+      "differences": {},
+      "ok": true
+    },
+    {
+      "id": "I30",
+      "kind": "change",
+      "policy": "model",
+      "usedAi": true,
+      "status": 200,
+      "ms": 703,
+      "fields": {
+        "advance": "0"
+      },
+      "differences": {},
+      "ok": true
+    }
+  ]
+}

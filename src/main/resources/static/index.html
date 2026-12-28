@@ -1,10 +1,160 @@
 <!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#293f60"><title>南京通勤 · 换乘规划</title><link rel="stylesheet" href="/app.css?v=231"><link rel="stylesheet" href="/vendor/leaflet.css"><script defer src="/vendor/leaflet.js"></script><script defer src="/vendor/coordtransform.js"></script><link rel="stylesheet" href="/vendor/maplibre-gl.css"><script defer src="/vendor/maplibre-gl.js"></script><script defer src="/route-layer.js?v=131"></script><script defer src="/region-map.js"></script><script defer src="/map-picker.js?v=131"></script><script defer src="/app.js?v=131"></script><link rel="stylesheet" href="/workspace.css?v=131"></head>
-<body><div class="landscape" aria-hidden="true"></div><header><div class="header-inner"><span class="mark" aria-hidden="true">宁</span><div><h1>南京通勤 <small class="release">v1.3.1</small></h1><p>高铁动车 · 地铁 · 公交 · 步行</p></div>
+<meta name="theme-color" content="#293f60"><title>南京通勤 · 路线与行程</title><link rel="stylesheet" href="/app.css?v=231"><link rel="stylesheet" href="/vendor/leaflet.css"><script defer src="/vendor/leaflet.js"></script><script defer src="/vendor/coordtransform.js"></script><link rel="stylesheet" href="/vendor/maplibre-gl.css"><script defer src="/vendor/maplibre-gl.js"></script><script defer src="/route-layer.js?v=131"></script><script defer src="/region-map.js"></script><script defer src="/map-picker.js?v=142"></script><script defer src="/date-fields.js?v=143"></script><script defer src="/app.js?v=143"></script><link rel="stylesheet" href="/workspace.css?v=143"><link rel="stylesheet" href="/assistant.css?v=132"><script defer src="/assistant.js?v=143"></script><link rel="stylesheet" href="/itinerary.css?v=143"><script defer src="/itinerary.js?v=143"></script></head>
+<body><div class="landscape" aria-hidden="true"></div><header><div class="header-inner"><span class="mark" aria-hidden="true">宁</span><div><h1>南京通勤 <small class="release">v1.4.3</small></h1><p>高铁动车 · 地铁 · 公交 · 步行</p></div>
 <a class="credit" href="/data-sources.html#photo">玄武湖 · 梧桐大道　摄影署名</a></div></header>
 <main><section class="search-panel">
-<form id="form"><div class="journey"><div class="modes"><label><input type="radio" name="mode" value="live" checked> 实时查询</label><label><input type="radio" name="mode" value="forecast"> 指定时间预测</label></div>
+<!-- desktop-itinerary -->
+<nav id="travel-nav" class="travel-nav" aria-label="通勤功能" hidden>
+  <button type="button" data-view="route" aria-current="page">
+    <svg viewBox="0 0 24 24"><circle cx="5" cy="6" r="2.5"/><circle cx="19" cy="18" r="2.5"/><path d="M8 6h9a3 3 0 0 1 0 6H7a3 3 0 0 0 0 6h9"/></svg>路线查询
+  </button>
+  <button type="button" data-view="edit">
+    <svg viewBox="0 0 24 24"><path d="M3 5h18v5a2 2 0 0 0 0 4v5H3v-5a2 2 0 0 0 0-4V5zM14 6v2m0 3v2m0 3v2"/></svg>车票与通知
+  </button>
+  <button type="button" data-view="saved">
+    <svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18m-14 5h4"/></svg>我的行程
+  </button>
+  <button id="chat-toggle" type="button" aria-controls="assistant" aria-expanded="false" title="对话助手">
+    <svg viewBox="0 0 24 24"><path d="M4 17l-1 4 6-3h9a3 3 0 0 0 3-3V7a3 3 0 0 0-3-3H6a3 3 0 0 0-3 3v7q0 2 1 3zM8 9h8m-8 4h5"/></svg><span>对话助手</span>
+  </button>
+</nav>
+<div id="travel-app" hidden>
+  <header class="trip-head">
+    <div><h2 class="trip-title-line"><span id="trip-heading">行程规划</span><small id="trip-beta">测试版</small></h2><span id="trip-context"></span></div>
+    <div class="trip-actions">
+      <button id="trip-new" type="button" class="soft">新建行程</button>
+    </div>
+  </header>
+  <div id="trip-archive" hidden><span>归档示例 · 2026 年 12 月 14 日，独立于日常行程</span><button type="button" id="trip-leave-example">退出示例</button></div>
+  <p id="trip-error" role="alert" hidden></p>
+  <div id="travel-edit" class="trip-columns">
+    <div class="trip-inputs">
+      <section class="trip-section">
+        <div class="trip-caption"><h3>出发安排</h3><button class="link" type="button" id="use-origin">沿用查询起点</button></div>
+        <div class="trip-grid">
+          <label>出发地<input id="trip-origin" maxlength="80" list="travel-stops" data-place placeholder="车站、地标或地图选点"></label>
+          <label>出发时间<span>可选</span><input type="datetime-local" id="trip-start"></label>
+        </div>
+        <details id="trip-limits"><summary>行程命名与接驳限制</summary>
+          <div class="trip-grid">
+            <label class="wide">行程名称<input id="trip-title" maxlength="100" placeholder="留空自动命名"></label>
+            <label>全程步行上限（米）<input type="number" id="trip-walk" min="0" max="50000" value="5000"></label>
+            <label>换乘次数上限<input type="number" id="trip-transfers" min="0" max="20" placeholder="不限"></label>
+          </div>
+        </details>
+      </section>
+      <section class="trip-section" id="trip-ticket">
+        <div class="trip-caption"><h3>已购车票</h3><button type="button" id="read-ticket" class="soft">导入车票</button><button type="button" id="edit-ticket" class="link">手动填写</button></div>
+        <p class="trip-muted" id="no-ticket">支持短信和截图，规划时锁定已购车次。</p>
+        <div id="ticket-fields" hidden>
+          <div class="trip-grid">
+            <label>乘车日期<input data-ticket="date" type="date"></label>
+            <label>车次<input data-ticket="number" maxlength="8" placeholder="例如 C3868"></label>
+            <label>上车站<input data-ticket="from" maxlength="30" list="travel-rail" placeholder="例如 扬州站"></label>
+            <label>下车站<input data-ticket="to" maxlength="30" list="travel-rail" placeholder="例如 南京站"></label>
+            <label>发车时间<span>可查班表</span><input type="time" data-ticket="departure"></label>
+            <label>到达时间<span>含到达日期</span><input type="datetime-local" data-ticket="arrival"></label>
+          </div>
+          <label class="trip-check"><input id="trip-printed" type="checkbox">已核对票面，班表缺失时允许按上述时间估算</label>
+        </div>
+      </section>
+      <section class="trip-section">
+        <div class="trip-caption"><h3>活动与通知</h3><button type="button" id="read-notice" class="soft">导入通知</button><button type="button" id="add-visit" class="link">手动添加</button></div>
+        <p class="trip-muted" id="no-visit">可单独安排活动，也可按赴约顺序添加多条通知。</p>
+        <div id="visit-fields"></div>
+      </section>
+      <button class="solid" id="trip-preview" type="button">核对车票并规划接驳</button>
+    </div>
+    <section id="trip-report" aria-label="核对与接驳结果" aria-live="polite">
+      <section id="trip-guide" class="trip-section" aria-labelledby="guide-heading">
+        <h3 id="guide-heading">怎样规划接驳</h3>
+        <ol class="guide-list">
+          <li>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v5a2 2 0 0 0 0 4v5H3v-5a2 2 0 0 0 0-4V5ZM15 5v2m0 4v2m0 4v2M7 10h4m-4 4h2"/></svg>
+            <div><strong>导入车票或通知</strong><p>确认乘车日期、车站、活动时间和签到要求。</p></div>
+          </li>
+          <li>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4h8v4H8zM6 6H4v15h16V6h-2M8 14l3 3 5-6"/></svg>
+            <div><strong>核对时间，规划接驳</strong><p>查看最晚出门时间、进站余量和预计到场时间。</p></div>
+          </li>
+          <li>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4m-9 1-1 1-3 1 1-4L18 3l3 3-11 10ZM15 6l3 3"/></svg>
+            <div><strong>有变动时再调整</strong><p>导入改期通知，或试算晚到车站的影响。</p></div>
+          </li>
+        </ol>
+        <button id="trip-sample" type="button" aria-label="体验归档示例，C3868 扬州站到南京站">
+          <span class="sample-label">归档示例</span>
+          <span class="sample-route"><b>C3868</b> 扬州站 → 南京站</span>
+          <span class="sample-action">体验示例 <span aria-hidden="true">→</span></span>
+        </button>
+      </section>
+    </section>
+  </div>
+  <section id="travel-saved" hidden></section>
+  <datalist id="travel-rail"></datalist><datalist id="travel-stops"></datalist>
+  <dialog id="import-dialog" aria-labelledby="import-title">
+    <div class="trip-caption"><h2 id="import-title">导入车票</h2><button type="button" class="close-dialog" aria-label="关闭导入">×</button></div>
+    <p class="trip-muted" id="import-description"></p>
+    <div id="import-source">
+      <textarea id="import-text" maxlength="4000" aria-label="短信或通知原文" spellcheck="false"></textarea>
+      <div class="trip-actions">
+        <input id="trip-file" type="file" accept=".txt,.png,.jpg,.jpeg,text/plain,image/png,image/jpeg" hidden>
+        <button type="button" id="import-file" class="soft">选择截图或 TXT</button>
+        <button type="button" id="import-example" class="link">填入示例</button>
+        <label id="import-ai-label" class="trip-check" hidden><input type="checkbox" id="import-ai">按需使用本机 Qwen</label>
+      </div>
+    </div>
+    <p class="trip-muted" id="import-privacy">可粘贴截图。原文和图片仅用于本机识别，请先遮盖姓名、证件号和二维码。</p>
+    <div id="import-review" hidden></div>
+    <p id="import-status" role="status"></p>
+    <div class="trip-actions end">
+      <button type="button" id="import-back" class="soft" hidden>返回原文</button>
+      <button type="button" id="import-parse" class="solid">识别字段</button>
+      <button type="button" id="import-apply" class="solid" hidden>应用到草稿</button>
+    </div>
+  </dialog>
+  <dialog id="saved-history" aria-label="行程历史">
+    <div class="trip-caption"><h2>行程版本</h2><button class="close-dialog" type="button" aria-label="关闭历史">×</button></div>
+    <div id="history-list"></div>
+  </dialog>
+</div>
+<div id="ticket-map-caption" hidden>
+  <button type="button" id="back-to-ticket">← 返回行程</button><strong id="ticket-map-title"></strong>
+</div>
+<!-- /desktop-itinerary -->
+<!-- desktop-journey -->
+<details id="assistant" hidden>
+  <summary>
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M20.5 14.5a4 4 0 0 1-4 4h-7l-5 3v-4a4 4 0 0 1-2-3.5V7a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4z"/><path d="M7 9h9M7 13h5"/>
+    </svg>
+    <b>行程助手</b><span id="assistant-lead">说出起终点，也可以途中改计划</span>
+    <span class="assistant-trigger"></span>
+  </summary>
+  <div class="assistant-body">
+    <form id="ask-form">
+      <label class="ask-label" for="ask-text">行程需求</label>
+      <input id="ask-text" maxlength="320" autocomplete="off" placeholder="从明故宫到总统府，尽量少换乘" required>
+      <button type="submit" id="ask-send">发送</button>
+    </form>
+    <div class="assistant-actions">
+      <div id="ask-chips" aria-label="快捷指令"></div>
+      <label id="ask-ai-label" hidden><input type="checkbox" id="ask-ai">复杂表述用本机 Qwen</label>
+      <button id="ask-reset" type="button" hidden>重新开始</button>
+    </div>
+    <div id="ask-reply" role="status" aria-live="polite"></div>
+    <div id="ask-choices"></div>
+    <details id="ask-history" hidden><summary>对话记录</summary><ol></ol></details>
+  </div>
+</details>
+<!-- /desktop-journey -->
+<form id="form"><div class="journey"><div class="modes"><label><input type="radio" name="mode" value="live" autocomplete="off" checked> 实时查询</label><label><input type="radio" name="mode" value="forecast" autocomplete="off"> 指定时间预测</label></div>
+<div id="archive-mode" hidden>
+  <strong>归档班表</strong>
+  <button type="button" id="archive-exit" aria-describedby="archive-help">返回实时查询 ↗</button>
+</div>
+<p id="archive-help" role="status" hidden>日常版尚未连接。另开终端在项目目录运行 <code>.\run.ps1</code>，再点击上方按钮。若使用自定义端口，请打开启动窗口中显示的日常版地址。</p>
 <p id="availability" class="hint"></p>
 <div class="places"><label>起点<input name="origin" value="明故宫" maxlength="80" list="place-names" required></label><button type="button" id="swap" title="互换起点和终点" aria-label="互换起点和终点">⇅</button><label>终点<input name="destination" value="总统府" maxlength="80" list="place-names" required></label></div>
 <datalist id="place-names"></datalist>
@@ -22,6 +172,16 @@
 <div class="controls">
 <label id="depart-control" hidden>出发时间（北京时间）<input type="datetime-local" name="departure" step="60"></label><label>排序方式<select name="preference"><option value="fast">最早到达</option><option value="walk">步行最少</option><option value="transfers">换乘最少</option></select></label>
 <label>步行上限<select name="maxWalk"><option value="500">500 米</option><option value="1000">1 公里</option><option value="3000">3 公里</option><option value="5000" selected>5 公里</option><option value="50000">50 公里</option></select></label>
+<!-- desktop-limits -->
+<details id="journey-limits">
+  <summary>到达与换乘限制 <span id="limit-badge"></span></summary>
+  <div class="limit-grid">
+    <label>最晚到达（北京时间）<input type="datetime-local" name="arriveBy" step="1"></label>
+    <label>最多换乘<input type="number" inputmode="numeric" min="0" max="20" step="1" name="maxTransfers" placeholder="不限"></label>
+  </div>
+  <label class="rail-required"><input type="checkbox" id="need-rail">行程必须包含国铁</label>
+</details>
+<!-- /desktop-limits -->
 <div id="refresh-control"><label><input id="refresh" type="checkbox"> 每分钟刷新实时路线</label>
 <p class="hint">页面隐藏时暂停。</p></div>
 <button type="submit" id="submit">查询路线</button><p id="query-error" role="alert" hidden></p>

@@ -20,6 +20,11 @@
   .search-panel::before { background: white; }
 }
 #form{position:relative}
+#archive-mode{display:flex;align-items:center;justify-content:space-between;gap:8px;background:#f8efdf;color:#74511c;padding:5px 8px 5px 12px;border-radius:8px;font-size:14px}
+#archive-exit{font:inherit;font-weight:600;background:white;border:1px solid #d8c4a5;border-radius:6px;padding:6px 10px;color:#344a68}
+#archive-exit:hover{background:#fffaf1}
+#archive-help{font-size:13px;color:#894220;line-height:1.6;margin-top:8px}
+#archive-help code{color:#553d26;user-select:all}
 .result-meta{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between}
 .result-meta:has(#stamp:empty):has([hidden]){display:none}
 #status,#query-error{grid-column:1/-1;margin:0}
@@ -206,3 +211,28 @@
 .train-scroll td,.train-scroll th{padding:5px 3px;text-align:center;font-size:12px}
 .train-scroll th{position:sticky;top:0;background:#ece7f7;color:#473367}
 .train-scroll tr.current{font-weight:700;color:#fff;background:#6541b3}
+
+/* Localized display and the original date/time picker share one field. */
+.date-row{min-width:0}
+.date-row>label{display:block;color:var(--muted);font-size:13px}
+.date-box{position:relative;min-width:0;margin-top:4px}
+.date-box .date-text,#travel-app .date-box input.date-text{display:block;width:100%;min-width:0;max-width:100%;height:39px;margin:0;padding:0 34px 0 10px;box-sizing:border-box;border:1px solid #c9d6e0;border-radius:7px;background:#fcfdff;color:#1d334c;font:400 14px/1.4 Inter,"Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
+.date-box .date-text::placeholder{color:#6b798a;opacity:1}
+.date-box>svg{position:absolute;top:50%;right:10px;transform:translateY(-50%);width:17px;height:17px;fill:none;stroke:#4b647e;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
+.date-box input.date-picker,#travel-app .date-box input.date-picker{position:absolute;inset:0 0 0 auto;display:block;opacity:0;width:35px;height:100%;min-width:0;margin:0;padding:0;border:none;cursor:pointer}
+.date-box .date-picker::-webkit-calendar-picker-indicator{position:absolute;inset:0;width:100%;height:100%;padding:0;margin:0;cursor:pointer}
+.date-box:focus-within{outline:2px solid #317276;outline-offset:1px;border-radius:7px}
+.date-box .date-text:focus-visible,#travel-app .date-box .date-text:focus-visible{outline:none}
+.date-box .date-text:user-invalid{border-color:var(--red)}
+.limit-grid .date-box .date-text{font-size:13px;padding-left:6px;height:37px}
+#depart-control .date-text,.limit-grid .date-text{background:#f8f9fb}
+@media(min-width:1360px) and (min-height:780px){
+  #depart-control .date-text{font-size:16px;height:45px}
+  #depart-control>label{font-size:15px}
+}
+@media(max-width:1040px){
+  #travel-app .date-box input.date-text{font-size:13px;padding-left:6px}
+}
+@media(max-width:550px){
+  #travel-app .date-box input.date-text,.date-box .date-text,.limit-grid .date-box .date-text{font-size:16px;padding-left:9px;height:42px}
+}

@@ -19,6 +19,7 @@ const mapPicker = (() => {
   let role = 'origin', view, lastPick, updating = false;
   let currentRoute, browsing=false;
   function mapClick(point){
+    if(document.querySelector('.search-panel.is-leg'))return;
     if(!regionMap.zoomCity(point)&&!browsing)place(point);
   }
   function choose(kind) {
@@ -52,6 +53,7 @@ const mapPicker = (() => {
     return d<=8 ? p.name : p.name+'附近';
   }
   async function place(point,kind=role,drag=false) {
+    if(document.querySelector('.search-panel.is-leg')){drawRoute();return}
     const wgs = view.amap ? toWGS(point) : point;
     const city=regionMap.city(wgs);
     if (!city) {
@@ -332,7 +334,8 @@ const mapPicker = (() => {
     const local=crs!=='GCJ02';
     const convert=local && view.amap ? toGCJ : !local && !view.amap ? toWGS : p=>p;
     const ends=routeLayer.show(view,route,convert,local);
-    ends.forEach((point,i)=>setPin(keys[i],picks[keys[i]]?.point || point));
+    const readOnly=!!document.querySelector('.search-panel.is-leg');
+    ends.forEach((point,i)=>setPin(keys[i],readOnly?point:picks[keys[i]]?.point || point));
     if(!ends.length)return;
     browsing=true;lastPick=null;
     panel.classList.add('browsing');
@@ -350,6 +353,16 @@ const mapPicker = (() => {
       routeLayer.clear();
       if(browsing)choose(role);
     },
+    applyJourney(query){
+      ++seq;clearTimeout(suggestTimer);lastPick=null;
+      for(const k of keys){
+        if(picks[k] && query[k].startsWith('wgs:') && this.value(k,false)===query[k])continue;
+        delete picks[k];setPin(k,null);
+        const value=query[k+'Label']||query[k];
+        fields[k].value=value;
+        if(value!==query[k])stopIds.set(value,query[k]);
+      }
+    },
     swap(){
       [fields.origin.value,fields.destination.value]=[fields.destination.value,fields.origin.value];
       [picks.origin,picks.destination]=[picks.destination,picks.origin];
@@ -362,7 +375,10 @@ const mapPicker = (() => {
       }
       choose(fields.origin.value && !fields.destination.value?'destination':'origin');
     },
-    picked:k=>!!picks[k],
+    picked:k=>!!picks[k] && !document.querySelector('.search-panel.is-leg'),
+    restorePicks(){
+      for(const key of keys)setPin(key,picks[key]?.point);
+    },
     localStop:k=>!picks[k] && stopIds.has(fields[k].value.trim()),
     cityOf(k) {
       return picks[k] ? regionMap.city(picks[k].wgs)

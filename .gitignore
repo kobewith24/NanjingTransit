@@ -6,6 +6,9 @@ target/
 .idea/
 *.iml
 data/observations.jsonl
+# Local, confirmed itineraries (never ship personal travel details).
+data/*.sqlite*
+data/*.db*
 data/coach-calendar.tsv
 
 .env.*

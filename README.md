@@ -1,6 +1,6 @@
 # 南京通勤 · NanjingTransit
 
-**当前版本 v1.3.1** · [Java 后端设计与性能实测](docs/backend.md) · [铁路时刻接口](#铁路时刻接口)
+**桌面网页 v1.4.3 · 行程规划（测试版） · 安卓安装包 v1.3.1** · [车票、通知与接驳](docs/itinerary.md) · [Java 后端设计与性能实测](docs/backend.md) · [铁路时刻接口](#铁路时刻接口)
 
 **安卓安装包**　[下载南京通勤 v1.3.1 · 48.4 MiB](https://github.com/kobewith24/NanjingTransit/raw/main/downloads/NanjingTransit-1.3.1.apk) · [手机安装说明和截图](android/README.md) · [SHA-256](downloads/NanjingTransit-1.3.1.apk.sha256)
 
@@ -10,7 +10,22 @@
 
 **覆盖城市**　南京、扬州、镇江、常州、滁州、马鞍山、宣城
 
-**桌面版技术栈**　Java 21 · Spring Boot 3.5 · Caffeine · Micrometer · Maven · JavaScript · MapLibre GL JS
+**桌面版技术栈**　Java 21、Spring Boot、Caffeine、JDBC、SQLite 或 MySQL。可选本机 Qwen3-4B、LangChain4j 和 Windows 中文 OCR。
+
+### 查询路线，或者按已购车票规划
+
+- **路线查询**　日常首页默认实时查询。也可指定未来出发时间、最晚到达、步行和换乘上限。普通查询不调用模型。
+- **车票与通知（测试版）**　粘贴购票短信、活动通知或改期消息，上传截图或 TXT，核对提取字段。已购车次在算路前锁定，结果给出接驳、签到冲突和进站余量。试算改签备选不会改动原票。
+- **我的行程**　确认后存入本机工作区。可继续修改、导入变更、查看旧版本、重新核对或删除整条记录。
+- 右侧的[对话助手](docs/assistant.md)仍可用来修改普通查询。它和已购票行程分别管理。
+
+[打开车票与通知](http://127.0.0.1:8765/#itinerary) · [体验归档示例](http://127.0.0.1:8765/#itinerary-example) · [查看接驳原理、接口与实测](docs/itinerary.md)
+
+![行程规划（测试版），车票与通知导入和接驳说明](docs/itinerary-form.png)
+
+2026 年 12 月 14 日的归档例子中，乘客从扬州市图书馆出发，已购 C3868。按时赶上列车后预计 18:01:58 到达总统府，但 18:15 的面试要求提前 15 分钟签到，仍然晚 1 分 58 秒。可以导入“面试推迟半小时，地点不变”再次检查。历史时刻仅用于演示。
+
+### 普通路线对比
 
 ![南京通勤 v1.3.1 联合规划，扬州市图书馆到南京总统府，紫色为铁路区间](docs/route-query-v1.3.1.jpg)
 
@@ -47,13 +62,24 @@
 
 ## 桌面版快速启动
 
-安装 JDK 21 和 Maven 3.9。仓库使用 SHA-256，克隆需要支持该格式的 Git 客户端。公交线网、步行路网和班次资料随仓库提供。首次构建需联网下载 Maven 依赖，运行本地规划无需数据库、Python 或地图密钥。
+已有源码可直接进入项目根目录。桌面版 v1.4.3 提供行程规划测试功能，独立安卓安装包保持 v1.3.1。
+
+```powershell
+# 日常版，打开 http://127.0.0.1:8765/，默认实时查询
+.\run.ps1
+# 同一入口，复杂通知可按需调用本机 Qwen
+.\run.ps1 -AI
+```
+
+两条命令选一条运行。日常使用请省略 `-Demo`。Windows 下重复启动会显示现有入口。前台运行可按 Ctrl+C 停止，另开窗口运行 `.\run.ps1 -Stop` 可停止本目录脚本启动的日常版。更新源码后可加 `-Build` 重新打包。使用 `-AI` 时脚本先检查本机 Ollama，必要时尝试启动已安装的服务。若没有 `qwen3:4b-instruct-2507-q4_K_M`，保留常规功能并在控制台提示。不会自动下载模型。
+
+安装 JDK 21 和 Maven 3.9。仓库使用 SHA-256，克隆需要支持该格式的 Git 客户端。公交线网、步行路网和班次资料随仓库提供。首次构建需联网下载 Maven 依赖，日常规划无需另装数据库服务、Python 或地图密钥。
 
 ```sh
 git clone https://github.com/kobewith24/NanjingTransit.git
 cd NanjingTransit
 mvn package
-java -Xmx1536m -jar target/nanjing-transit-1.3.1.jar
+java -Xmx1536m -jar target/nanjing-transit-1.4.3.jar
 ```
 
 Windows 用户也可以在项目目录运行 `.\run.ps1`。脚本在缺少 JAR 时自动构建。修改源码后先停止旧进程，再运行 `mvn package`。
@@ -68,19 +94,21 @@ Windows 用户也可以在项目目录运行 `.\run.ps1`。脚本在缺少 JAR �
 
 选择包含列车的方案后，点击「当日班次」可查看上、下车站之间的时刻表。紫色高亮当前车次。进站预留、剩余时间和出站耗时分别展示。需要乘车时，请到[铁路 12306](https://www.12306.cn/index/) 核实开行、余票和检票要求。
 
-**历史演示**　在项目根目录运行 `.\run.ps1 -Demo`，或执行下方命令。网页自动载入上图的出发时间和地点。此模式使用内置班表，禁用实时查询、观测读写及外部时刻查询。演示页标为「归档时刻」，地图底图仍需联网。
+**历史演示**　只在需要复现历史结果时另开终端运行 `.\run.ps1 -Demo`，或执行下方命令，打开[归档班表](http://127.0.0.1:8766/)。这里固定使用归档班次，不读写实时观测，不请求外部时刻，地图底图仍需联网。点击“返回实时查询”可切回正在运行的日常版。日常版未启动时，页面会显示启动提示。Windows 下可用 `.\run.ps1 -Demo -Stop` 停止脚本启动的演示版。
 
 ```sh
-java -Xmx1536m -jar target/nanjing-transit-1.3.1.jar --spring.profiles.active=demo
+java -Xmx1536m -jar target/nanjing-transit-1.4.3.jar --spring.profiles.active=demo
 ```
 
 ## Java 后端实现
+
+- **已购票行程**　票面与班表核验后，将指定车次、站对和日期限定在搜索输入。提前签到要求换算为截止时间，按活动顺序核算接驳。确认保存采用工作区隔离、唯一约束、版本检查和事务写入。详见[实现与验证](docs/itinerary.md)。
 
 - **铁路换乘**　按电报码区分具体车站。用发车顺序列出当日班次，按到达顺序筛选能赶上的列车。用实时接驳数据重新核算进站余量，错过原班次后重选车次。
 - **本地算路**　多源 A* 计算步行接驳。线路倒排索引和 BitSet 限制每轮扫描范围，末段接驳同时保留到达时间和累计步行量互有优势的候选。
 - **实时数据**　虚拟线程并发查询，按供应商独立限流。Caffeine 按接口时效淘汰缓存，同一请求共享一次未完成的加载。单个调用方超时不会取消其他用户等待的同一份数据。
 - **历史预测**　将交通观测按批次追加到本地 JSONL 文件，按线路、方向、站点、小时与日期类型建立分日索引。预测时只读取匹配时段的样本。
-- **验证与运行**　详见 [后端设计、运行指标与性能实测](docs/backend.md)。正常启动保持单进程，无需数据库或地图密钥。
+- **验证与运行**　详见 [后端设计、运行指标与性能实测](docs/backend.md)。默认本机单个 Java 服务，无需单独安装数据库或配置地图密钥。
 
 ## 路线如何计算
 
@@ -122,7 +150,11 @@ java -Xmx1536m -jar target/nanjing-transit-1.3.1.jar --spring.profiles.active=de
 
 | 环境变量 | 用途 |
 | --- | --- |
-| `PORT` | 本机端口，默认 `8765` |
+| `PORT` | 日常版默认 `8765`，历史演示默认 `8766`。显式指定时以 `PORT` 为准。自定义端口请按控制台地址访问 |
+| `TRANSIT_AI_ENABLED` | 默认 `false`。直接运行 JAR 时可设为 `true` 接入已启动的本机 Ollama |
+| `TRANSIT_ITINERARY_FILE` | 默认 `data/itineraries.sqlite`。设置既有的 `TRANSIT_MYSQL_URL` 后行程使用 MySQL，两个后端之间不自动搬迁行程 |
+| `TRANSIT_OCR_ENABLED` | 默认 `true`。有简体中文识别组件的 Windows 支持本机截图文字提取，可设为 `false` 关闭 |
+| `TRANSIT_AI_PORT`、`TRANSIT_AI_TIMEOUT_SECONDS` | Ollama 回环端口默认 11434，单次模型调用默认超时 45 秒 |
 | `TRANSIT_RAIL_ONLINE` | 默认 `true`，按需向 12306 查询。设为 `false` 仅使用乘车日匹配的内置时刻 |
 | `TRANSIT_RAIL_ENTRY_MINUTES` | 进站预留，默认 30 分钟，可设 1–120 |
 | `TRANSIT_RAIL_EXIT_MINUTES` | 出站预留，默认 5 分钟，可设 1–60 |
@@ -151,6 +183,8 @@ curl -G http://127.0.0.1:8765/api/rail/trains \
 - 该页面的查询服务可能变动。在线有数据时最多复用 5 分钟，空结果或失败后等待 30 秒再试。无有效数据时不跨日复制班表。此接口不提供余票、订票、实际正晚点，也不保证每趟列车均可购票。
 
 ### 路线规划接口
+
+桌面版支持可选参数 `arriveBy=2026-12-14T18:15` 和 `maxTransfers=2`。时间使用北京时间，最晚到达包含该时刻，换乘上限为 0 至 20 次。两项都在去重和截取前五条路线之前检查。指定 `rail=only` 时要求行程包含跨市国铁段。
 
 ```sh
 curl -G http://127.0.0.1:8765/api/routes \
@@ -182,7 +216,7 @@ curl -G http://127.0.0.1:8765/api/routes \
 
 ## 测试与数据重建
 
-运行 `mvn test` 验证换乘衔接、错过末班、分季班表、路径排序、历史观测和接口行为。启动服务后，可选用 Python 和 `requests` 运行 `python tools/check_region.py`，检查七个代表地点间 42 个方向的连通性、排序、步行上限和车次衔接。使用历史演示模式时执行 `python -B tools/check_region.py 2026-12-14T07:30` 可离线复现。
+运行 `mvn test` 验证换乘衔接、错过末班、分季班表、路径排序、历史观测和接口行为。启动服务后，可选用 Python 和 `requests` 运行 `python tools/check_region.py`，检查七个代表地点间 42 个方向的连通性、排序、步行上限和车次衔接。使用历史演示模式时执行 `python -B tools/check_region.py 2026-12-14T07:30 --url http://127.0.0.1:8766` 可离线复现。
 
 `src/main/java/cn/njtransit` 包含查询服务和规划器，`src/main/resources/network` 存放预处理路网，`src/main/resources/static` 存放前端和可下载的数据表。
 

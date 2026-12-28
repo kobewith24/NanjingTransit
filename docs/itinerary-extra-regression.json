@@ -1,0 +1,632 @@
+{
+  "scope": "synthetic regression, no user logs or OCR. Exact match over evaluated slots, excluding the descriptive activity name.",
+  "fixtureSha256": "fe635951668436991e2f96136073e5518ed88b3f6b1b8f8a2f5021a3b599ced9",
+  "counts": {
+    "ticket-rules": {
+      "n": 4,
+      "exact": 4,
+      "usedAi": 0
+    },
+    "notice-rules": {
+      "n": 6,
+      "exact": 5,
+      "usedAi": 0
+    },
+    "notice-automatic": {
+      "n": 6,
+      "exact": 6,
+      "usedAi": 3
+    },
+    "notice-model": {
+      "n": 6,
+      "exact": 6,
+      "usedAi": 6
+    },
+    "change-rules": {
+      "n": 6,
+      "exact": 6,
+      "usedAi": 0
+    },
+    "change-automatic": {
+      "n": 6,
+      "exact": 6,
+      "usedAi": 2
+    },
+    "change-model": {
+      "n": 6,
+      "exact": 6,
+      "usedAi": 6
+    }
+  },
+  "rows": [
+    {
+      "id": "F01",
+      "kind": "ticket",
+      "policy": "rules",
+      "usedAi": false,
+      "status": 200,
+      "ms": 16,
+      "fields": {
+        "number": "C3868",
+        "from": "扬州站",
+        "to": "南京站",
+        "date": "2026-12-14",
+        "departure": "16:45",
+        "arrival": "2026-12-14T17:35"
+      },
+      "differences": {},
+      "ok": true
+    },
+    {
+      "id": "F02",
+      "kind": "ticket",
+      "policy": "rules",
+      "usedAi": false,
+      "status": 200,
+      "ms": 0,
+      "fields": {
+        "number": "C426",
+        "from": "扬州站",
+        "to": "南京站",
+        "date": "2026-12-14",
+        "departure": "16:50"
+      },
+      "differences": {},
+      "ok": true
+    },
+    {
+      "id": "F03",
+      "kind": "ticket",
+      "policy": "rules",
+      "usedAi": false,
+      "status": 200,
+      "ms": 0,
+      "fields": {
+        "number": "D182",
+        "from": "常州站",
+        "to": "南京站",
+        "date": "2026-12-14",
+        "departure": "23:19",
+        "arrival": "2026-12-15T00:31"
+      },
+      "differences": {},
+      "ok": true
+    },
+    {
+      "id": "F04",
+      "kind": "ticket",
+      "policy": "rules",
+      "usedAi": false,
+      "status": 200,
+      "ms": 0,
+      "fields": {
+        "number": "G7469",
+        "from": "扬州东站",
+        "to": "南京南站",
+        "date": "2026-12-14"
+      },
+      "differences": {},
+      "ok": true
+    },
+    {
+      "id": "F05",
+      "kind": "notice",
+      "policy": "rules",
+      "usedAi": false,
+      "status": 200,
+      "ms": 0,
+      "fields": {
+        "place": "明故宫",
+        "at": "2026-12-14T14:00",
+        "advance": "20"
+      },
+      "differences": {},
+      "ok": true
+    },
+    {
+      "id": "F05",
+      "kind": "notice",
+      "policy": "automatic",
+      "usedAi": true,
+      "status": 200,
+      "ms": 1140,
+      "fields": {
+        "place": "明故宫",
+        "at": "2026-12-14T14:00",
+        "advance": "20"
+      },
+      "differences": {},
+      "ok": true
+    },
+    {
+      "id": "F05",
+      "kind": "notice",
+      "policy": "model",
+      "usedAi": true,
+      "status": 200,
+      "ms": 1047,
+      "fields": {
+        "place": "明故宫",
+        "at": "2026-12-14T14:00",
+        "advance": "20"
+      },
+      "differences": {},
+      "ok": true
+    },
+    {
+      "id": "F06",
+      "kind": "notice",
+      "policy": "rules",
+      "usedAi": false,
+      "status": 200,
+      "ms": 0,
+      "fields": {
+        "place": "总统府",
+        "advance": "10",
+        "duration": "90",
+        "at": "2026-12-14T10:00"
+      },
+      "differences": {},
+      "ok": true
+    },
+    {
+      "id": "F06",
+      "kind": "notice",
+      "policy": "automatic",
+      "usedAi": true,
+      "status": 200,
+      "ms": 1078,
+      "fields": {
+        "place": "总统府",
+        "advance": "10",
+        "duration": "90",
+        "at": "2026-12-14T10:00"
+      },
+      "differences": {},
+      "ok": true
+    },
+    {
+      "id": "F06",
+      "kind": "notice",
+      "policy": "model",
+      "usedAi": true,
+      "status": 200,
+      "ms": 1094,
+      "fields": {
+        "place": "总统府",
+        "advance": "10",
+        "duration": "90",
+        "at": "2026-12-14T10:00"
+      },
+      "differences": {},
+      "ok": true
+    },
+    {
+      "id": "F07",
+      "kind": "notice",
+      "policy": "rules",
+      "usedAi": false,
+      "status": 200,
+      "ms": 0,
+      "fields": {
+        "place": "南京站"
+      },
+      "differences": {
+        "at": {
+          "want": "2026-12-14T16:30",
+          "got": null
+        }
+      },
+      "ok": false
+    },
+    {
+      "id": "F07",
+      "kind": "notice",
+      "policy": "automatic",
+      "usedAi": true,
+      "status": 200,
+      "ms": 906,
+      "fields": {
+        "place": "南京站",
+        "at": "2026-12-14T16:30"
+      },
+      "differences": {},
+      "ok": true
+    },
+    {
+      "id": "F07",
+      "kind": "notice",
+      "policy": "model",
+      "usedAi": true,
+      "status": 200,
+      "ms": 844,
+      "fields": {
+        "place": "南京站",
+        "at": "2026-12-14T16:30"
+      },
+      "differences": {},
+      "ok": true
+    },
+    {
+      "id": "F08",
+      "kind": "notice",
+      "policy": "rules",
+      "usedAi": false,
+      "status": 200,
+      "ms": 16,
+      "fields": {
+        "place": "大行宫",
+        "duration": "45",
+        "at": "2026-12-14T19:00"
+      },
+      "differences": {},
+      "ok": true
+    },
+    {
+      "id": "F08",
+      "kind": "notice",
+      "policy": "automatic",
+      "usedAi": false,
+      "status": 200,
+      "ms": 0,
+      "fields": {
+        "place": "大行宫",
+        "duration": "45",
+        "at": "2026-12-14T19:00"
+      },
+      "differences": {},
+      "ok": true
+    },
+    {
+      "id": "F08",
+      "kind": "notice",
+      "policy": "model",
+      "usedAi": true,
+      "status": 200,
+      "ms": 953,
+      "fields": {
+        "place": "大行宫",
+        "duration": "45",
+        "at": "2026-12-14T19:00"
+      },
+      "differences": {},
+      "ok": true
+    },
+    {
+      "id": "F09",
+      "kind": "notice",
+      "policy": "rules",
+      "usedAi": false,
+      "status": 200,
+      "ms": 0,
+      "fields": {
+        "place": "明故宫",
+        "advance": "5",
+        "at": "2026-12-14T14:10"
+      },
+      "differences": {},
+      "ok": true
+    },
+    {
+      "id": "F09",
+      "kind": "notice",
+      "policy": "automatic",
+      "usedAi": false,
+      "status": 200,
+      "ms": 0,
+      "fields": {
+        "place": "明故宫",
+        "advance": "5",
+        "at": "2026-12-14T14:10"
+      },
+      "differences": {},
+      "ok": true
+    },
+    {
+      "id": "F09",
+      "kind": "notice",
+      "policy": "model",
+      "usedAi": true,
+      "status": 200,
+      "ms": 906,
+      "fields": {
+        "place": "明故宫",
+        "advance": "5",
+        "at": "2026-12-14T14:10"
+      },
+      "differences": {},
+      "ok": true
+    },
+    {
+      "id": "F10",
+      "kind": "notice",
+      "policy": "rules",
+      "usedAi": false,
+      "status": 200,
+      "ms": 0,
+      "fields": {
+        "place": "总统府",
+        "duration": "40",
+        "advance": "20",
+        "at": "2026-12-14T18:50"
+      },
+      "differences": {},
+      "ok": true
+    },
+    {
+      "id": "F10",
+      "kind": "notice",
+      "policy": "automatic",
+      "usedAi": false,
+      "status": 200,
+      "ms": 16,
+      "fields": {
+        "place": "总统府",
+        "duration": "40",
+        "advance": "20",
+        "at": "2026-12-14T18:50"
+      },
+      "differences": {},
+      "ok": true
+    },
+    {
+      "id": "F10",
+      "kind": "notice",
+      "policy": "model",
+      "usedAi": true,
+      "status": 200,
+      "ms": 1093,
+      "fields": {
+        "place": "总统府",
+        "duration": "40",
+        "advance": "20",
+        "at": "2026-12-14T18:50"
+      },
+      "differences": {},
+      "ok": true
+    },
+    {
+      "id": "F11",
+      "kind": "change",
+      "policy": "rules",
+      "usedAi": false,
+      "status": 200,
+      "ms": 0,
+      "fields": {
+        "place": "明故宫",
+        "at": "2026-12-14T18:30"
+      },
+      "differences": {},
+      "ok": true
+    },
+    {
+      "id": "F11",
+      "kind": "change",
+      "policy": "automatic",
+      "usedAi": true,
+      "status": 200,
+      "ms": 875,
+      "fields": {
+        "place": "明故宫",
+        "at": "2026-12-14T18:30"
+      },
+      "differences": {},
+      "ok": true
+    },
+    {
+      "id": "F11",
+      "kind": "change",
+      "policy": "model",
+      "usedAi": true,
+      "status": 200,
+      "ms": 813,
+      "fields": {
+        "place": "明故宫",
+        "at": "2026-12-14T18:30"
+      },
+      "differences": {},
+      "ok": true
+    },
+    {
+      "id": "F12",
+      "kind": "change",
+      "policy": "rules",
+      "usedAi": false,
+      "status": 200,
+      "ms": 0,
+      "fields": {
+        "place": "大行宫",
+        "at": "2026-12-14T18:35"
+      },
+      "differences": {},
+      "ok": true
+    },
+    {
+      "id": "F12",
+      "kind": "change",
+      "policy": "automatic",
+      "usedAi": false,
+      "status": 200,
+      "ms": 0,
+      "fields": {
+        "place": "大行宫",
+        "at": "2026-12-14T18:35"
+      },
+      "differences": {},
+      "ok": true
+    },
+    {
+      "id": "F12",
+      "kind": "change",
+      "policy": "model",
+      "usedAi": true,
+      "status": 200,
+      "ms": 922,
+      "fields": {
+        "place": "大行宫",
+        "at": "2026-12-14T18:35"
+      },
+      "differences": {},
+      "ok": true
+    },
+    {
+      "id": "F13",
+      "kind": "change",
+      "policy": "rules",
+      "usedAi": false,
+      "status": 200,
+      "ms": 0,
+      "fields": {
+        "at": "2026-12-14T18:05"
+      },
+      "differences": {},
+      "ok": true
+    },
+    {
+      "id": "F13",
+      "kind": "change",
+      "policy": "automatic",
+      "usedAi": true,
+      "status": 200,
+      "ms": 718,
+      "fields": {
+        "at": "2026-12-14T18:05"
+      },
+      "differences": {},
+      "ok": true
+    },
+    {
+      "id": "F13",
+      "kind": "change",
+      "policy": "model",
+      "usedAi": true,
+      "status": 200,
+      "ms": 688,
+      "fields": {
+        "at": "2026-12-14T18:05"
+      },
+      "differences": {},
+      "ok": true
+    },
+    {
+      "id": "F14",
+      "kind": "change",
+      "policy": "rules",
+      "usedAi": false,
+      "status": 200,
+      "ms": 0,
+      "fields": {
+        "advance": "25"
+      },
+      "differences": {},
+      "ok": true
+    },
+    {
+      "id": "F14",
+      "kind": "change",
+      "policy": "automatic",
+      "usedAi": false,
+      "status": 200,
+      "ms": 0,
+      "fields": {
+        "advance": "25"
+      },
+      "differences": {},
+      "ok": true
+    },
+    {
+      "id": "F14",
+      "kind": "change",
+      "policy": "model",
+      "usedAi": true,
+      "status": 200,
+      "ms": 687,
+      "fields": {
+        "advance": "25"
+      },
+      "differences": {},
+      "ok": true
+    },
+    {
+      "id": "F15",
+      "kind": "change",
+      "policy": "rules",
+      "usedAi": false,
+      "status": 200,
+      "ms": 0,
+      "fields": {
+        "place": "扬州市图书馆"
+      },
+      "differences": {},
+      "ok": true
+    },
+    {
+      "id": "F15",
+      "kind": "change",
+      "policy": "automatic",
+      "usedAi": false,
+      "status": 200,
+      "ms": 16,
+      "fields": {
+        "place": "扬州市图书馆"
+      },
+      "differences": {},
+      "ok": true
+    },
+    {
+      "id": "F15",
+      "kind": "change",
+      "policy": "model",
+      "usedAi": true,
+      "status": 200,
+      "ms": 672,
+      "fields": {
+        "place": "扬州市图书馆"
+      },
+      "differences": {},
+      "ok": true
+    },
+    {
+      "id": "F16",
+      "kind": "change",
+      "policy": "rules",
+      "usedAi": false,
+      "status": 200,
+      "ms": 0,
+      "fields": {
+        "duration": "60",
+        "at": "2026-12-15T10:30"
+      },
+      "differences": {},
+      "ok": true
+    },
+    {
+      "id": "F16",
+      "kind": "change",
+      "policy": "automatic",
+      "usedAi": false,
+      "status": 200,
+      "ms": 0,
+      "fields": {
+        "duration": "60",
+        "at": "2026-12-15T10:30"
+      },
+      "differences": {},
+      "ok": true
+    },
+    {
+      "id": "F16",
+      "kind": "change",
+      "policy": "model",
+      "usedAi": true,
+      "status": 200,
+      "ms": 1141,
+      "fields": {
+        "duration": "60",
+        "at": "2026-12-15T10:30"
+      },
+      "differences": {},
+      "ok": true
+    }
+  ]
+}

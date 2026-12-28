@@ -226,6 +226,7 @@ class LocalNetwork {
         }
     }
 
+    boolean sameLocation(String a,String b) { return resolve(a).point.equals(resolve(b).point); }
     private Stop resolve(String name) { return places.resolve(name); }
 
     private int endpointId(Stop point) {

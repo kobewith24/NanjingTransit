@@ -47,6 +47,7 @@ record RailTimetable(List<Link> links) {
             return null;
         }
         String basis() {
+            if(!online && captured==null)return "用户确认的票面时刻 · 未获得同日班表核验";
             return "铁路12306 · "+day+" 乘车日 · "+(online?"在线时刻（缓存最多 5 分钟）":"归档时刻（"+captured+" 查询）");
         }
     }

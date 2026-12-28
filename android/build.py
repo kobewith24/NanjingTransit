@@ -98,10 +98,15 @@ def assets():
     for source in sorted(www.rglob("*")):
         if not source.is_file():continue
         name=source.relative_to(www).as_posix()
-        if name.startswith("vendor/maplibre") or name=="sipailou-autumn.jpg":continue
+        if name.startswith("vendor/maplibre") or name in {"sipailou-autumn.jpg","assistant.js","assistant.css","itinerary.js","itinerary.css"}:continue
         data=source.read_bytes()
         if name=="index.html":
             text=data.decode()
+            # The embedded Android API is deliberately independent of desktop Ollama and sessions.
+            text=re.sub(r'<!-- desktop-(journey|limits|itinerary) -->.*?<!-- /desktop-\1 -->','',text,flags=re.S)
+            text=re.sub(r'<link rel="stylesheet" href="/assistant\.css[^"]*"><script defer src="/assistant\.js[^"]*"></script>', '',text)
+            text=re.sub(r'<link rel="stylesheet" href="/itinerary\.css[^"]*"><script defer src="/itinerary\.js[^"]*"></script>', '',text)
+            assert all(x not in text for x in ("assistant.js","journey-limits","itinerary.js","travel-nav"))
             text=text.replace('<link rel="stylesheet" href="/vendor/maplibre-gl.css"><script defer src="/vendor/maplibre-gl.js"></script>',
                               '<script defer src="/basemap.js"></script><script defer src="/phone.js"></script>')
             text=text.replace('</head>','<link rel="stylesheet" href="/phone.css"></head>')
