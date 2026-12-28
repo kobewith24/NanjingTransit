@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#293f60"><title>南京通勤 · 路线与行程</title><link rel="stylesheet" href="/app.css?v=231"><link rel="stylesheet" href="/vendor/leaflet.css"><script defer src="/vendor/leaflet.js"></script><script defer src="/vendor/coordtransform.js"></script><link rel="stylesheet" href="/vendor/maplibre-gl.css"><script defer src="/vendor/maplibre-gl.js"></script><script defer src="/route-layer.js?v=131"></script><script defer src="/region-map.js"></script><script defer src="/map-picker.js?v=142"></script><script defer src="/date-fields.js?v=143"></script><script defer src="/app.js?v=143"></script><link rel="stylesheet" href="/workspace.css?v=143"><link rel="stylesheet" href="/assistant.css?v=132"><script defer src="/assistant.js?v=143"></script><link rel="stylesheet" href="/itinerary.css?v=143"><script defer src="/itinerary.js?v=143"></script></head>
-<body><div class="landscape" aria-hidden="true"></div><header><div class="header-inner"><span class="mark" aria-hidden="true">宁</span><div><h1>南京通勤 <small class="release">v1.4.4</small></h1><p>高铁动车 · 地铁 · 公交 · 步行</p></div>
+<meta name="theme-color" content="#293f60"><title>南京通勤 · 路线与行程</title><link rel="stylesheet" href="/app.css?v=231"><link rel="stylesheet" href="/vendor/leaflet.css"><script defer src="/vendor/leaflet.js"></script><script defer src="/vendor/coordtransform.js"></script><link rel="stylesheet" href="/vendor/maplibre-gl.css"><script defer src="/vendor/maplibre-gl.js"></script><script defer src="/route-layer.js?v=150"></script><script defer src="/region-map.js"></script><script defer src="/map-picker.js?v=142"></script><script defer src="/date-fields.js?v=143"></script><script defer src="/app.js?v=150"></script><link rel="stylesheet" href="/workspace.css?v=143"><link rel="stylesheet" href="/assistant.css?v=132"><script defer src="/assistant.js?v=150"></script><link rel="stylesheet" href="/itinerary.css?v=143"><script defer src="/itinerary.js?v=150"></script><link rel="stylesheet" href="/taxi.css?v=150"></head>
+<body><div class="landscape" aria-hidden="true"></div><header><div class="header-inner"><span class="mark" aria-hidden="true">宁</span><div><h1>南京通勤 <small class="release">v1.5.0</small></h1><p>高铁动车 · 地铁 · 公交 · 步行</p></div>
 <a class="credit" href="/data-sources.html#photo">玄武湖 · 梧桐大道　摄影署名</a></div></header>
 <main><section class="search-panel">
 <!-- desktop-itinerary -->
@@ -35,6 +35,19 @@
         <div class="trip-grid">
           <label>出发地<input id="trip-origin" maxlength="80" list="travel-stops" data-place placeholder="车站、地标或地图选点"></label>
           <label>出发时间<span>可选</span><input type="datetime-local" id="trip-start"></label>
+        </div>
+        <div class="cab-choice">
+          <label for="trip-taxi">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 10l2-5h12l2 5m-16 0h16l2 3v5H2v-5zm3 4h2m10 0h-2M4 18v2m16-2v2M10 5V3h4v2"/></svg>
+            打车接驳
+          </label>
+          <span id="trip-taxi-help">仅限往返车站</span>
+          <select id="trip-taxi" autocomplete="off" aria-describedby="trip-taxi-help">
+            <option value="off" selected>不打车</option>
+            <option value="start">仅去车站</option>
+            <option value="end">仅出站后</option>
+            <option value="both">两端均可</option>
+          </select>
         </div>
         <details id="trip-limits"><summary>行程命名与接驳限制</summary>
           <div class="trip-grid">
@@ -172,6 +185,19 @@
 <div class="controls">
 <label id="depart-control" hidden>出发时间（北京时间）<input type="datetime-local" name="departure" step="60"></label><label>排序方式<select name="preference"><option value="fast">最早到达</option><option value="walk">步行最少</option><option value="transfers">换乘最少</option></select></label>
 <label>步行上限<select name="maxWalk"><option value="500">500 米</option><option value="1000">1 公里</option><option value="3000">3 公里</option><option value="5000" selected>5 公里</option><option value="50000">50 公里</option></select></label>
+<div class="cab-choice">
+  <label for="route-taxi">
+    <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 10l2-5h12l2 5m-16 0h16l2 3v5H2v-5zm3 4h2m10 0h-2M4 18v2m16-2v2M10 5V3h4v2"/></svg>
+    打车接驳
+  </label>
+  <span id="route-taxi-help">仅限往返车站</span>
+  <select id="route-taxi" name="taxi" autocomplete="off" aria-describedby="route-taxi-help">
+    <option value="off" selected>不打车</option>
+    <option value="start">仅去车站</option>
+    <option value="end">仅出站后</option>
+    <option value="both">两端均可</option>
+  </select>
+</div>
 <!-- desktop-limits -->
 <details id="journey-limits">
   <summary>到达与换乘限制 <span id="limit-badge"></span></summary>

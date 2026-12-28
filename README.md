@@ -1,6 +1,6 @@
 # 南京通勤 · NanjingTransit
 
-**桌面网页 v1.4.4 · 行程规划（测试版） · 安卓安装包 v1.3.1** · [车票、通知与接驳](docs/itinerary.md) · [Java 后端设计与性能实测](docs/backend.md) · [铁路时刻接口](#铁路时刻接口)
+**桌面网页 v1.5.0 · 行程规划（测试版） · 安卓安装包 v1.3.1** · [车票、通知与接驳](docs/itinerary.md) · [Java 后端设计与性能实测](docs/backend.md) · [铁路时刻接口](#铁路时刻接口)
 
 **安卓安装包**　[下载南京通勤 v1.3.1 · 48.4 MiB](https://github.com/kobewith24/NanjingTransit/raw/main/downloads/NanjingTransit-1.3.1.apk) · [手机安装说明和截图](android/README.md) · [SHA-256](downloads/NanjingTransit-1.3.1.apk.sha256)
 
@@ -15,6 +15,7 @@
 ### 查询路线，或者按已购车票规划
 
 - **路线查询**　日常首页默认实时查询。也可指定未来出发时间、最晚到达、步行和换乘上限。普通查询不调用模型。
+- **打车接驳（可选）**　默认不打车。可只在去车站、出站后或两端比较打车，必须搭乘国铁或城际客车。已购票时先核对原车次和签到要求，公共交通能按时衔接就保留公共交通。无需地图密钥，不提供叫车服务。[查看接驳示例](docs/itinerary.md#试算打车接驳)
 - **车票与通知（测试版）**　粘贴购票短信、活动通知或改期消息，上传截图或 TXT，核对提取字段。已购车次在算路前锁定，结果给出接驳、签到冲突和进站余量。试算改签备选不会改动原票。
 - **我的行程**　确认后存入本机工作区。可继续修改、导入变更、查看旧版本、重新核对或删除整条记录。
 - 右侧的[对话助手](docs/assistant.md)仍可用来修改普通查询。它和已购票行程分别管理。
@@ -62,7 +63,7 @@
 
 ## 桌面版快速启动
 
-已有源码可直接进入项目根目录。桌面版 v1.4.4 提供行程规划测试功能，独立安卓安装包保持 v1.3.1。
+已有源码可直接进入项目根目录。桌面版 v1.5.0 提供行程规划测试功能，独立安卓安装包保持 v1.3.1。
 
 ```powershell
 # 日常版，打开 http://127.0.0.1:8765/，默认实时查询
@@ -79,7 +80,7 @@
 git clone https://github.com/kobewith24/NanjingTransit.git
 cd NanjingTransit
 mvn package
-java -Xmx1536m -jar target/nanjing-transit-1.4.4.jar
+java -Xmx1536m -jar target/nanjing-transit-1.5.0.jar
 ```
 
 Windows 用户也可以在项目目录运行 `.\run.ps1`。脚本在缺少 JAR 时自动构建。修改源码后先停止旧进程，再运行 `mvn package`。
@@ -97,7 +98,7 @@ Windows 用户也可以在项目目录运行 `.\run.ps1`。脚本在缺少 JAR �
 **历史演示**　只在需要复现历史结果时另开终端运行 `.\run.ps1 -Demo`，或执行下方命令，打开[归档班表](http://127.0.0.1:8766/)。这里固定使用归档班次，不读写实时观测，不请求外部时刻，地图底图仍需联网。点击“返回实时查询”可切回正在运行的日常版。日常版未启动时，页面会显示启动提示。Windows 下可用 `.\run.ps1 -Demo -Stop` 停止脚本启动的演示版。
 
 ```sh
-java -Xmx1536m -jar target/nanjing-transit-1.4.4.jar --spring.profiles.active=demo
+java -Xmx1536m -jar target/nanjing-transit-1.5.0.jar --spring.profiles.active=demo
 ```
 
 ## Java 后端实现
@@ -207,6 +208,21 @@ curl -G http://127.0.0.1:8765/api/routes \
 
 `GET /api/status` 查看版本、演示开关、乘车日和班表更新状态。`GET /api/map/names?q=站名` 仍返回字符串数组。带 `details=true` 时返回带有 `label` 和 `id` 的建议。把选中项的 `id` 传给 `origin` 或 `destination`，可以明确指定同名站点，例如宝应、高邮、仪征的「扬州·人民医院」。
 
+### 可选的打车接驳
+
+`GET /api/routes` 接收 `taxi` 参数，行程预览使用相同取值的 `plan.taxi`。省略时使用 `off`。实时、指定时间和清晨模式都能选择。单独的市内路线保持公共交通。
+
+| 取值 | 允许比较的方案 |
+| --- | --- |
+| `off` | 仅公共交通和步行 |
+| `start` | 可以打车到出发站 |
+| `end` | 可以在到达站出站后打车 |
+| `both` | 两端分别比较，可用零次、一次或两次打车 |
+
+`rail=off` 时仅可接驳城际客车。保留全程步行、换乘和最晚到达限制。打车和公共交通各计一次乘车，连接同一班列车或客车时，票面进出站预留不变。
+
+实际使用打车的路线包含 `mode=TAXI` 的分段和 `taxi` 汇总。汇总列出两端使用情况、乘车次数、总里程、等车秒数、行车秒数及打车预算范围。车费只供比较，车站上下车点和实际车价需另行核实。详见[路网和估算说明](docs/backend.md#车站两端的打车接驳)。
+
 ## 更新售票班表
 
 安装 Python 的 `requests` 和 `beautifulsoup4` 后，在项目根目录运行 `python -B tools/refresh_coach_calendar.py --local`。应用默认每 60 秒检查一次 `data/coach-calendar.tsv`，数据通过校验后替换内存快照，无需重启。启动时也可以运行 `.\run.ps1 -RefreshData`。
@@ -230,6 +246,8 @@ curl -G http://127.0.0.1:8765/api/routes \
 
 运行 `python -B tools/collect_city_times.py` 更新七市目录、区县目录及所选站点快照，随后运行 `python -B tools/build_hub_times.py` 生成常规与条件班表。来源日期为网站资料日期，恢复运行或施工结束仍需核对公告并更新运营变更表。
 
+[打车接驳路网](src/main/resources/network/taxi-roads.bin.gz)随源码分发，正常使用无需重建。若需更新，先准备同一批江苏、安徽 OSM PBF、铁路站点表及客车站点数据，再用 Python 3.10+ 和 pyosmium 4 运行 `python -B tools/build_taxi.py`。更换快照后请复核案例和接驳时间。
+
 城际和枢纽数据分别由 `tools/build_coaches.py` 和 `tools/build_hub_times.py` 编译，还需要对应的售票、机场班表和公交站点快照。原始缓存未随仓库分发。更改站序后应重新生成步行图和出入口索引，再运行测试。
 
 </details>
@@ -238,7 +256,7 @@ curl -G http://127.0.0.1:8765/api/routes \
 
 - 公交与轨道资料采用 CC BY 4.0。见 [Wang 等的 CPTOND-2025](https://doi.org/10.6084/m9.figshare.29377427) 和 [Cheng、Verma、Cats 的 East Asian Metro Dataset](https://github.com/hanyuchengatdelft/east-asian-metro-dataset)。
 - 铁路时刻来自[铁路 12306 公布票价查询](https://kyfw.12306.cn/otn/view/queryPublicIndex.html)，铁路班次及购票信息请以铁路部门发布为准。
-- 地图、铁路走向与步行路网 © OpenStreetMap contributors，衍生数据库遵循 [ODbL](https://www.openstreetmap.org/copyright)。底图由 [OpenFreeMap](https://openfreemap.org/) 提供，© [OpenMapTiles](https://openmaptiles.org/)。
+- 地图、铁路走向、驾车和步行路网 © OpenStreetMap contributors，衍生数据库遵循 [ODbL](https://www.openstreetmap.org/copyright)。底图由 [OpenFreeMap](https://openfreemap.org/) 提供，© [OpenMapTiles](https://openmaptiles.org/)。
 - [玄武湖全景](https://commons.wikimedia.org/wiki/File:Nanjing_-_Skyline_from_Xuanwu_Lake.jpg) © Ecelan，采用 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)。
 - [东南大学四牌楼校区梧桐大道](https://commons.wikimedia.org/wiki/File:Nanjing_Dongnan_Daxue_2017.11.12_11-01-07.jpg) © Zhangzhugang，采用 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)。两张照片在页面上按窗口裁切并叠加渐变，梧桐大道照片略微提高对比度。改编版本分别沿用原许可。
 - 前端依赖的许可文件随 [vendor 目录](src/main/resources/static/vendor) 提供。

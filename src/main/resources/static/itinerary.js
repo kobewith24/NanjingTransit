@@ -196,12 +196,18 @@
   function collect() {
     return {title:$('trip-title').value.trim(),origin:$('trip-origin').value.trim(),startAt:$('trip-start').value||null,
       maxWalk:num($('trip-walk').value,5000),maxTransfers:num($('trip-transfers').value,null),
-      ticket:ticketValues(),visits:Array.from(visits.children,visitValues)};
+      taxi:$('trip-taxi').value,ticket:ticketValues(),visits:Array.from(visits.children,visitValues)};
   }
+  function setTaxi(mode) {
+    $('trip-taxi').value=mode||'off';
+    $('trip-taxi-help').textContent=$('trip-taxi').value==='off'?'仅限往返车站':'每次预留 5 分钟等车';
+  }
+  $('trip-taxi').addEventListener('change',()=>setTaxi($('trip-taxi').value));
   function draft(plan={},stored=null) {
     state.id=stored?.id||null;state.rev=stored?.revision||null;
     $('trip-title').value=plan.title||'';$('trip-origin').value=plan.origin||'';
     $('trip-start').value=plan.startAt||'';dateFields.sync($('trip-start'));
+    setTaxi(plan.taxi);
     $('trip-walk').value=plan.maxWalk??5000;
     $('trip-transfers').value=plan.maxTransfers??'';$('trip-limits').open=false;
     fillTicket(plan.ticket);visits.replaceChildren();(plan.visits||[]).forEach(addVisit);numberVisits();
@@ -392,7 +398,13 @@
     const status=node('section',undefined,'trip-outcome '+a.status);
     const missed=a.issues.some(i=>i.code==='MISSED_ENTRY');
     status.append(node('h3',(a.delayMinutes?'晚到站 '+a.delayMinutes+' 分钟 · ':'')+titles[a.status]));
-    if(a.status==='ok')status.append(node('p','按当前班表和接驳估算，未发现时间冲突。'));
+    const firstLeg=a.segments[0];
+    const fare=firstLeg?.routes?.routes?.[0]?.taxi;
+    if(fare && !missed) {
+      const caption=node('p',taxiSide(fare)+' · 预算'+taxiPrice(fare),'cab-verdict');
+      if(firstLeg.feeder)caption.append(node('span',firstLeg.feeder.message));
+      status.append(caption);
+    } else if(a.status==='ok')status.append(node('p','按当前班表和接驳估算，未发现时间冲突。'));
     for(const issue of a.issues)status.append(node('p',issue.message));
     for(const leg of a.segments)if(!missed && leg.deadline) {
       const name=a.plan.visits[leg.visitIndex].name;
@@ -401,6 +413,16 @@
     }
     if(t && !missed && a.issues.some(i=>i.code==='LATE' && i.visitIndex===0))
       status.append(node('p','提早出门不会改变已购车次的到站时刻。请考虑调整到站后的接驳或签到安排。'));
+    const recoverable=t && a.issues.some(i=>['MISSED_ENTRY','START_LATE','NO_CONNECTION'].includes(i.code) ||
+      i.code==='LATE' && i.visitIndex===0);
+    if(recoverable && a.plan.taxi!=='both'){
+      const tryCab=button('允许打车接驳并重算',()=>{
+        setTaxi('both');changed();return preview(a.delayMinutes||0);
+      },'soft try-cab');
+      tryCab.id='try-taxi';status.append(tryCab);
+    }
+    if(recoverable && a.plan.taxi==='both' && !a.segments.length)
+      status.append(node('p','已尝试两端接驳，没有找到满足原票和出行限制的路线。'));
     report.replaceChildren(status);
     if(t){
       const method=({online:'在线时刻已核对',archive:'归档时刻已核对',printed:'按票面估算'})[a.rail.source]||'待核对';
@@ -429,6 +451,8 @@
     box.append(kpis);
     if(t && a.stationArrival) box.append(hint('预计 '+localDate(a.stationArrival)+' 到达'+t.from+(a.delayMinutes?'（计入试算晚点）':'')+'。'));
     if(a.latestStart) {
+      if(a.latestTaxi && (!t || a.latestTaxi.toStation))
+        box.append(hint('最晚出门时间按'+(t?'打车到站':taxiSide(a.latestTaxi))+'估算，已预留等车时间。'));
       box.append(hint('从截止时间向前最多查 4 小时，按分钟复核可行路线。'+(t?'这里指按计划赶上列车，不保证后续活动准时。':'')));
       if(!a.delayMinutes && a.latestStart.slice(0,16)!==$('trip-start').value.slice(0,16))
         box.append(button('用这个时间重新规划',()=>{$('trip-start').value=a.latestStart;dateFields.sync($('trip-start'));changed();return preview()},'link'));
@@ -477,10 +501,24 @@
       cap.append(node('h3',missed?'原行程对照 · 不可按此乘车':leg.origin+' → '+leg.destination));
       if(opt.steps.length&&!missed)cap.append(button('查看地图',()=>routeMap(leg),'link'));
       section.append(cap);
+      if(leg.feeder){
+        const check=leg.feeder;
+        const shownAbove=leg===firstLeg && fare && !missed;
+        const comparison=node('p',shownAbove?'':check.message,'feeder-result'+(['ON_TIME','ENTRY'].includes(check.status)?' solved':''));
+        if(check.publicArrival && opt.taxi && !missed)
+          comparison.append(node('span','公共交通预计 '+localTime(check.publicArrival)+' 到达，打车接驳预计 '+localTime(leg.arrival)+' 到达。'));
+        if(comparison.textContent)section.append(comparison);
+      }
+      if(opt.taxi)section.append(taxiDetails(opt.taxi));
       const body=node('div',undefined,'trip-timeline');
       body.append(timeline(localTime(leg.departure),leg.origin+' 出发',localDate(leg.departure).slice(0,5)+' · 该段步行 '+opt.walkMeters+' 米，换乘 '+opt.transfers+' 次'));
       for(const step of opt.steps){
         if(step.mode==='WALK')continue;
+        if(step.mode==='TAXI'){
+          const detail=step.from+' → '+step.to+' · '+distance(step.meters)+'，'+localTime(beijing(step.end))+' 下车';
+          body.append(timeline(localTime(beijing(step.board)),step.line+' · 等车约 '+Math.round(step.waitSeconds/60)+' 分钟',detail,'taxi'));
+          continue;
+        }
         if(step.mode==='RAIL')body.append(timeline(localTime(a.stationArrival),step.from+' · 进站',missed?'未满足进站预留':'计划最晚 '+localTime(a.stationDeadline)+' 到站','rail'));
         body.append(timeline(localTime(beijing(step.board)),step.line+(step.mode==='RAIL'?' · 已锁定':''),
           step.from+' → '+step.to+' · '+localTime(beijing(step.end))+' 到达',step.mode==='RAIL'?'rail':''));
@@ -508,7 +546,8 @@
         }finally{lock(false)}
       },'solid'); saveButton.id='save-itinerary';save.append(saveButton);report.append(save);
     } else if(a.delayMinutes)report.append(hint('晚点是临时试算，恢复后才可保存原行程。'));
-    report.append(hint('行程使用班表和分时预测，非实时正晚点。未绑定车票的路段按步行、公交、地铁及城际客运计算。'));
+    report.append(hint('行程使用班表和分时预测，非实时正晚点。'+(a.plan.taxi!=='off'?
+      '打车仅接驳国铁或城际客车，不会下单。未计排队和临时管制。':'未绑定车票的路段按步行、公交、地铁及城际客运计算。')));
   }
 
   async function preview(delayMinutes=0){
@@ -559,6 +598,7 @@
     const p=row.plan;
     const details=node('div');
     details.append(node('h3',p.title),hint(p.origin+' · '+(p.startAt?localDate(p.startAt)+' 出发':'自动倒推出发时间')+' · 版本 '+row.revision));
+    if(p.taxi && p.taxi!=='off')details.append(hint('打车接驳 · '+({start:'仅去车站',end:'仅出站后',both:'两端均可'})[p.taxi]));
     if(p.ticket)details.append(node('p',p.ticket.date+' '+p.ticket.number+'　'+p.ticket.from+' → '+p.ticket.to+'　'+p.ticket.departure.slice(0,5)+' 开'));
     for(const v of p.visits)details.append(node('p',localDate(v.at)+'　'+v.name+' · '+v.place+' · 提前 '+v.advance+' 分钟'));
     return details;

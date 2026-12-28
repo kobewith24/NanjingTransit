@@ -52,7 +52,7 @@ final class ItineraryPlanner {
         if(binding!=null && !binding.valid()) {
             return new Analysis(plan,replay,"unverified",check,List.of(),
                     List.of(error(check.status(),check.notes().getLast(),null,null)),
-                    List.of(),null,null,null,null,delay,0,0);
+                    List.of(),null,null,null,null,delay,0,0,null);
         }
         if(check!=null)plan=plan.withTicket(check.ticket());
         var issues=conflicts(plan,request.id(),other,verifier.entry(),verifier.exit());
@@ -61,6 +61,7 @@ final class ItineraryPlanner {
         List<Backup> alternatives=List.of();
         LocalDateTime stationBy=null,stationEta=null,latest=null;
         Long spare=null;
+        Taxi.Estimate latestTaxi=null;
         if(check!=null) {
             if("PRINTED".equals(check.status()))
                 issues.add(warning("PRINTED","缺少班表核验，按确认的票面时间估算。",null,null));
@@ -81,11 +82,17 @@ final class ItineraryPlanner {
             }
             int budget=plan.maxWalk()-walked;
             Integer remaining=plan.maxTransfers()==null?null:plan.maxTransfers()-transfers;
-            var query=new ConnectionSearch.Query(source,target,budget,remaining,train?binding.locked():null,snapshot);
+            // A late-started, already saved journey must not be "rescued"
+            // by proposing a taxi for an access leg that is in the past.
+            String mode=plan.taxi();
+            if(i==0 && inProgress) mode=Taxi.allowed(mode,false)?"end":"off";
+            var query=new ConnectionSearch.Query(source,target,budget,remaining,train?binding.locked():null,snapshot,
+                    new Taxi.Request(mode),deadline,train?delay*60:0);
             ConnectionSearch.Run run=ready==null?null:search.at(query,ready);
             if(i==0) {
                 var estimate=search.latest(query,limit,run);
                 latest=estimate==null?null:local(estimate.result().asOf());
+                if(estimate!=null)latestTaxi=estimate.first().taxi();
                 if(ready==null && latest!=null) {ready=latest;run=estimate;}
                 if(ready==null) {
                     ready=limit.minusMinutes(90);
@@ -112,7 +119,8 @@ final class ItineraryPlanner {
             // Each leg ends at an activity. Its transfer count restarts there,
             // but the sum against the itinerary-wide budget does not reset.
             segments.add(new Segment(source,target,ready,arrival,deadline,visit==null?null:i,
-                    new Model.Result("forecast",run.result().asOf(),source,target,List.of(option),run.result().notes())));
+                    new Model.Result("forecast",run.result().asOf(),source,target,List.of(option),run.result().notes()),
+                    compareFeeder(query,run,deadline)));
             if(train) {
                 var rail=option.steps().stream().filter(s->s.mode()==Model.Mode.RAIL).findFirst().orElseThrow();
                 stationEta=local(rail.board().minusSeconds(rail.waitSeconds())).plusMinutes(delay);
@@ -138,7 +146,51 @@ final class ItineraryPlanner {
         String status=issues.stream().anyMatch(x->x.level().equals("conflict"))?"conflict":
                 issues.isEmpty()?"ok":"warning";
         return new Analysis(plan,replay,status,check,List.copyOf(segments),List.copyOf(issues),alternatives,
-                stationBy,stationEta,spare,latest,delay,walked,transfers);
+                stationBy,stationEta,spare,latest,delay,walked,transfers,latestTaxi);
+    }
+
+    private static FeederCheck compareFeeder(ConnectionSearch.Query q,ConnectionSearch.Run run,LocalDateTime deadline) {
+        if(!q.taxi().enabled())return null;
+        var chosen=run.first();
+        var ordinary=run.ordinary();
+        LocalDateTime station=null,arrival=null;
+        Long spare=null;
+        if(ordinary!=null) {
+            arrival=local(ordinary.arrival());
+            if(q.booked()) {
+                var step=ordinary.steps().stream().filter(s->s.mode()==Model.Mode.RAIL).findFirst().orElseThrow();
+                station=local(step.board()).minusSeconds(step.waitSeconds()).plusSeconds(q.delaySeconds());
+                spare=(long)step.railConnection().spareSeconds()-q.delaySeconds();
+                if(spare<0)arrival=null; // The passenger cannot travel on the missed train.
+            }
+        }
+        String status,message;
+        if(chosen.taxi()==null) {
+            boolean missed=spare!=null && spare<0;
+            boolean late=arrival!=null && deadline!=null && arrival.isAfter(deadline);
+            status=missed || late?"UNRESOLVED":"PUBLIC";
+            message=missed || late?"已核对所选接驳方向，未找到能消除时间冲突的打车方案。":
+                    "按当前条件，公共交通可以衔接，已保留公共交通方案。";
+        } else {
+            boolean late=deadline!=null && local(chosen.arrival()).isAfter(deadline);
+            boolean missed=q.booked() && chosen.steps().stream().anyMatch(step->step.railConnection()!=null
+                    && step.railConnection().spareSeconds()<q.delaySeconds());
+            if(missed) {
+                status="UNRESOLVED";
+                message="按同样的晚到时间试算，打车仍无法满足原车次进站预留。";
+            } else if(ordinary==null) {
+                status="CONNECTED";
+                message="在本段限制下未找到纯公共交通方案，已改用打车接驳。";
+            } else if(spare!=null && spare<0) {
+                status="ENTRY";
+                message="按同样的晚到时间，公共交通进站差 "+duration(spare)+"。打车到站预计能赶上原车次。";
+            } else {
+                long saved=Duration.between(local(chosen.arrival()),arrival).getSeconds();
+                status=late?"IMPROVED":"ON_TIME";
+                message="比公共交通预计早到 "+duration(saved)+"。"+(late?"仍需调整到场时间。":"可满足本次到场要求。");
+            }
+        }
+        return new FeederCheck(status,message,station,arrival,spare);
     }
 
     static String format(LocalDateTime dt){return dt.toString().replace('T',' ');}

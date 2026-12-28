@@ -12,6 +12,7 @@ const routeLayer=(()=>{
     if(step.mode==='WALK')return '#485668';
     if(step.mode==='BUS')return '#242c3a';
     if(step.mode==='RAIL')return '#6541b3';
+    if(step.mode==='TAXI')return '#b3630b';
     const name=step.line.normalize('NFKC').toUpperCase().replace(/\s/g,'');
     const code=name.match(/S\d+(?=号?线|$|\()|\d+(?=号线)/)?.[0]
       || aliases[Object.keys(aliases).find(alias=>name.includes(alias))];
@@ -49,6 +50,7 @@ const routeLayer=(()=>{
     const item=document.createElement('span');
     item.className='route-swatch '+(step.mode==='WALK'?'dashed':step.mode==='BUS'?'bus-mark':'');
     item.style.setProperty('--stroke',colour(step));
+    if(step.mode==='TAXI')item.classList.add('cab-key');
     item.textContent=step.line;
     legend.append(item);
   }
@@ -57,6 +59,7 @@ const routeLayer=(()=>{
     map=view;
     const messages=new Set(),seen=new Set();
     if(route.steps.some(s=>s.mode==='RAIL'))messages.add('紫色为铁路区间示意，非列车实时位置');
+    if(route.taxi)messages.add('橙色为打车接驳估算路线，上下车点仅供参考');
     legend.hidden=false;
     for(const step of route.steps){
       const path=(step.shape||[]).map(p=>convert([p.lng,p.lat]));
@@ -95,9 +98,9 @@ const routeLayer=(()=>{
         previous.action='换乘';
         previous.color=color;
       }else{
-        stops.push({p:path[0],action:i?'换乘上车':'上车',name:step.from,color});
+        stops.push({p:path[0],action:step.mode==='TAXI'?'打车':i?'换乘上车':'上车',name:step.mode==='TAXI'?step.from.replace(/附近上车点$/,'附近'):step.from,color});
       }
-      stops.push({p:last(path),action:'下车',name:step.to,color});
+      stops.push({p:last(path),action:'下车',name:step.mode==='TAXI'?step.to.replace(/附近下车点$/,'附近'):step.to,color});
     }
     for(const {step} of parts){
       for(const portal of step.portals){

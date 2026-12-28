@@ -7,7 +7,7 @@ GENERATED = OUT / "shared/cn/njtransit"
 NAMES = """AreaAccess BorderBus CoachCalendar Coaches Feeds FootGraph Forecast History
 HubTime LiveQuery LocalNetwork MetroTimetable Model NingmaExpress ObservationStore PlaceIndex Planner
 RailGeometry RailService RailStation RailTimetable Region RoadProfile ServiceNotices
-TransitService TravelDay""".split()
+Taxi TaxiRoads TransitService TravelDay""".split()
 
 
 def block(src, start, stop, replacement=""):

@@ -6,7 +6,7 @@ import java.util.List;
 
 final class Model {
     private Model() {}
-    enum Mode { WALK, BUS, METRO, RAIL }
+    enum Mode { WALK, BUS, METRO, RAIL, TAXI }
     record Point(double lng, double lat) {
         String coord() { return lng + "," + lat; }
         static Point parse(String raw) {
@@ -92,6 +92,10 @@ final class Model {
                           boolean online,String source,String ticketUrl) {}
     record CoachConnection(int spareSeconds, String followingDeparture, boolean referenceOnly, String source) {}
     record Option(int seconds, int walkMeters, int transfers, Instant arrival, List<Step> steps) {
+        @com.fasterxml.jackson.annotation.JsonProperty("taxi")
+        @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+        public Taxi.Estimate taxi() { return Taxi.estimate(steps); }
+
         @com.fasterxml.jackson.annotation.JsonProperty("overnightWaitSeconds")
         public int overnightWaitSeconds() {
             int total=0;

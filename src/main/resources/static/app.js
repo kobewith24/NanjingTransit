@@ -44,17 +44,35 @@ function optionsChanged() {
   }
   dateFields.sync(form.elements.departure);
   const acceptsRail=form.elements.rail.value==='auto';
+  const allowTaxi=form.elements.taxi.value!=='off';
+  select('route-taxi-help').textContent=allowTaxi?'等车约 5 分钟':'仅限往返车站';
+  const ground=allowTaxi?'已排除国铁，可打车接驳城际客车。':'仅比较公交、地铁、步行与城际客车。';
   select('availability').textContent=demo ? (acceptsRail
     ? '历史演示 · 固定使用归档班次，不能作为当前出行依据。'
-    : '历史演示 · 仅比较公交、地铁、步行与城际客车。') :
+    : '历史演示 · '+ground) :
     refreshFailed ? '班表更新失败，继续使用上次可用数据。' :
-    !acceptsRail ? '仅比较公交、地铁、步行与城际客车。' :
+    !acceptsRail ? ground :
     predictive ? '按日期查询 12306 时刻，余票请另核实。' :
     cityRouting ? '使用当前公交预报和高德候选路线。' : '公交按到站预报，跨市可查 12306 列车时刻。';
 }
 const tabs=select('route-tabs');
 const cards=select('cards');
 let chosen;
+function taxiSide(fare) {
+  return fare.toStation && fare.fromStation?'两端打车':fare.toStation?'打车到站':'出站打车';
+}
+function taxiPrice(fare) { return '约 ¥'+fare.lowYuan+'–'+fare.highYuan; }
+function taxiDetails(fare) {
+  const box=element('div',undefined,'cab-details');
+  const details=element('div',undefined,'cab-parts');
+  for(const text of [fare.rides+' 次 · '+distance(fare.meters),'等车约 '+Math.round(fare.waitSeconds/60)+' 分钟',
+      '车程约 '+Math.max(1,Math.round(fare.rideSeconds/60))+' 分钟'])details.append(element('span',text));
+  const note=element('small','按本地道路估时，预算不含过路费或临时加价。请自行确认上下车点及实际车价。');
+  const basis=element('a','估算说明');basis.href='/data-sources.html#taxi';basis.target='_blank';basis.rel='noopener';
+  note.append(' ',basis);
+  box.append(element('strong',taxiSide(fare)+' · 预算'+taxiPrice(fare)),details,note);
+  return box;
+}
 const minutes=route=>Math.max(1,Math.round(route.seconds/60));
 const distance=m=>m<1000 ? m+' 米' : (m/1000).toFixed(1)+' 公里';
 function reveal(node,block){
@@ -148,8 +166,9 @@ function renderRoutes(data,previous,reference){
       ? Math.round(Date.parse(route.arrival) / 60000) * 60000 : route.arrival,reference);
     const changes = route.transfers ? '换乘' + route.transfers + '次' : '直达';
     const label = route.steps.every(step => step.mode === 'WALK') ? '步行' : changes;
-    tab.append(element('b', arrival + ' 到'), element('small', label + ticket));
-    tab.setAttribute('aria-label','方案 '+(index+1)+'，'+arrival+' 到达，约 '+minutes(route)+' 分钟，'+label+ticket+(hasTicket || train?'，需购票':''));
+    if(route.taxi)tab.classList.add('taxi-tab');
+    tab.append(element('b', arrival + ' 到'), element('small', (route.taxi?taxiSide(route.taxi):label) + ticket));
+    tab.setAttribute('aria-label','方案 '+(index+1)+'，'+arrival+' 到达，约 '+minutes(route)+' 分钟，'+label+ticket+(route.taxi?'，'+taxiSide(route.taxi)+'，打车'+taxiPrice(route.taxi):'')+(hasTicket || train?'，需购票':''));
     tab.type='button';
     tab.setAttribute('aria-controls','itinerary');
     function preview(pin){
@@ -275,6 +294,7 @@ function showRoute(route, index, {crs,mode},reference,focusWalk) {
   }
   const transfer=route.transfers?'换乘 '+route.transfers+' 次':steps.some(s=>s.mode!=='WALK')?'无需换乘':'全程步行';
   summary.append(modes,element('p',transfer+(route.walkMeters?'　·　步行 '+distance(route.walkMeters):''),'meta'));
+  if(route.taxi)summary.append(element('p','打车预算'+taxiPrice(route.taxi),'taxi-amount'));
   if (steps.some(step => step.rideSource.includes('首末班待核实'))) {
     summary.append(element('p', '部分公交首末班待核实，早晚出行请确认运营时间。', 'meta'));
   }
@@ -283,12 +303,13 @@ function showRoute(route, index, {crs,mode},reference,focusWalk) {
   const trainStep=steps.find(s=>s.railConnection);
   card.append(summary);
   if(trainStep)card.append(railTicket(trainStep,clock));
-  const totals={WALK:0,COACH:0,RAIL:0,BUS:0,METRO:0,wait:0,change:0,exit:0};
+  if(route.taxi)card.append(taxiDetails(route.taxi));
+  const totals={WALK:0,COACH:0,RAIL:0,BUS:0,METRO:0,TAXI:0,pickup:0,wait:0,change:0,exit:0};
   for(const s of route.steps){
-    totals.wait+=s.waitSeconds;
+    totals[s.mode==='TAXI'?'pickup':'wait']+=s.waitSeconds;
     totals[s.line==='国铁出站'?'exit':s.coachConnection?'COACH':internal(s)?'change':s.mode]+=(Date.parse(s.end)-Date.parse(s.board))/1000;
   }
-  const durations=Object.entries({WALK:'步行',change:'换乘',wait:trainStep?'进站及候车':'候车',RAIL:'铁路乘行',exit:'国铁出站',COACH:'城际客运',BUS:'公交乘行',METRO:'地铁乘行'})
+  const durations=Object.entries({WALK:'步行',change:'换乘',wait:trainStep?'进站及候车':'候车',RAIL:'铁路乘行',exit:'国铁出站',COACH:'城际客运',BUS:'公交乘行',METRO:'地铁乘行',pickup:'等候上车',TAXI:'打车乘行'})
     .filter(([k])=>totals[k]>0).map(([k,name])=>name+' '+(totals[k]/60).toFixed(1));
   const breakdown=element('p',undefined,'breakdown');
   for(const item of durations) breakdown.append(element('span',item+' 分钟'));
@@ -321,7 +342,8 @@ function showRoute(route, index, {crs,mode},reference,focusWalk) {
         heading.append(focus);
       }
     }
-    if(step.direction)heading.append(element('span','往 '+step.direction));
+    if(step.mode==='TAXI')heading.append(element('span',distance(step.meters)));
+    else if(step.direction)heading.append(element('span','往 '+step.direction));
     if(crs==='WGS84' && step.metroStopCount)
       heading.append(element('span',step.metroStopCount+' 站'));
     row.style.setProperty('--leg',routeLayer.colour(step));
@@ -345,7 +367,7 @@ function showRoute(route, index, {crs,mode},reference,focusWalk) {
         row.append(element('small','出入口资料缺失，按站点位置接入路网。'));
       row.append(element('small',interval+'　·　约 '+((Date.parse(step.end)-Date.parse(step.board))/60000).toFixed(1)+' 分钟'));
     }else{
-      const waitLabel=step.railConnection?' 乘车　·　进站及候车约 ':' 乘车　·　候车约 ';
+      const waitLabel=step.railConnection?' 乘车　·　进站及候车约 ':step.mode==='TAXI'?' 乘车　·　等车约 ':' 乘车　·　候车约 ';
       row.append(element('small',interval+waitLabel+(step.waitSeconds/60).toFixed(1)+' 分钟'),
         element('small',step.waitSource+' · '+step.rideSource));
     }
@@ -412,6 +434,13 @@ function displayResult(data,reference,previous=null,keepSide=false,offset=0,morn
         : '该日缺少城际客车售票班表，当前条件下也未找到其他接驳。';
     } else if (data.routes.length) {
       select('status').textContent = '悬停查看路线，点击固定方案。';
+    }
+    if(data.routes[0]?.taxi) {
+      const fare=data.routes[0].taxi;
+      select('status').textContent=taxiSide(fare)+' · 预算'+taxiPrice(fare)+'，车票另计。'+(train?(train.railConnection.online?'12306 在线时刻，请核对余票。':'请核对实际开行和余票。'):'');
+    } else if(!data.routes.some(r=>r.taxi) && data.routes.length && data.notes.some(n=>n.includes('打车'))) {
+      const notice=data.notes.find(n=>n.includes('打车')&&!n.includes('每次预留'));
+      select('status').textContent=notice||'按所选排序，公共交通更合适。';
     }
     for(const note of data.notes) select('notes').append(element('li',note));
     if(morning) {
@@ -509,9 +538,9 @@ async function plan(refresh=false) {
 }
 form.addEventListener('submit',e=>{e.preventDefault();plan();select("map-panel").scrollIntoView({block:"nearest"});});
 form.addEventListener('change',e=>{
-  if(e.target.name==='rail')optionsChanged();
+  if(['rail','taxi'].includes(e.target.name))optionsChanged();
   if(e.target.name==='mode') {optionsChanged();plan();}
-  else if((['departure','preference','maxWalk','rail','arriveBy','maxTransfers'].includes(e.target.name)
+  else if((['departure','preference','maxWalk','rail','taxi','arriveBy','maxTransfers'].includes(e.target.name)
           || e.target.id==='need-rail') && form.checkValidity())plan();
 });
 function invalidate(){
@@ -558,6 +587,7 @@ function showReplayMode(){
 // Initialize synchronously before status returns. In particular a restored
 // form must not bring back an old prediction or a disabled live input.
 form.elements.mode.value='live';
+form.elements.taxi.value='off';
 form.querySelector('[name=mode][value=live]').disabled=false;
 optionsChanged();
 fetch('/api/status',{cache:'no-store'}).then(r=>{

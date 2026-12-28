@@ -17,7 +17,7 @@ import static cn.njtransit.TripConnection.DISPLAY;
 @RequestMapping("/api/assistant")
 final class JourneyAssistant {
     record FormTrip(String origin, String destination, LocalDateTime departure, LocalDateTime arriveBy,
-                    Integer maxWalk, Integer maxTransfers, String preference, String rail) {
+                    Integer maxWalk, Integer maxTransfers, String preference, String rail, String taxi) {
         Journey journey() {
             if(origin==null || destination==null || origin.isBlank() || destination.isBlank()
                     || origin.length()>80 || destination.length()>80 || maxWalk==null || maxWalk<0 || maxWalk>50000
@@ -26,7 +26,7 @@ final class JourneyAssistant {
                     || preference==null || !Set.of("fast","walk","transfers").contains(preference))
                 throw new IllegalArgumentException("请先检查表单中的地点、时间和路线条件。");
             return new Journey(origin.strip(),label(origin,true),destination.strip(),label(destination,false),
-                    departure,arriveBy,maxWalk,maxTransfers,preference,rail);
+                    departure,arriveBy,maxWalk,maxTransfers,preference,rail,Taxi.policy(taxi));
         }
         private static String label(String name, boolean from) {
             if(name.startsWith("wgs:"))return from?"地图所选起点":"地图所选终点";

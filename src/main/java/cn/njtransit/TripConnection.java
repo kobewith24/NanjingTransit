@@ -55,7 +55,7 @@ record TripConnection(String number, String from, String to, Instant board, int 
             return new Check(message+"剩余步行或换乘预算不足。",null);
         Journey rest=new Journey(RailStation.ALL.get(from).choice(),station(),trip.destination(),
                 trip.destinationLabel(),LocalDateTime.ofInstant(delayed,ZONE),trip.arriveBy(),
-                trip.maxWalk()-walked,transfers,trip.preference(),trip.rail());
+                trip.maxWalk()-walked,transfers,trip.preference(),trip.rail(),trip.taxi());
         return new Check(message+"已从"+station()+"按剩余预算重查，以下仅显示后续行程。",rest);
     }
 }

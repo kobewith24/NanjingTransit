@@ -47,10 +47,11 @@ final class ConnectionSearch {
         throw new IllegalArgumentException("未找到「"+place+"」，请改用附近车站或从地图取点。");
     }
 
-    record Query(String origin,String destination,int walk,Integer transfers,RailTimetable pinned,Snapshot snapshot) {
+    record Query(String origin,String destination,int walk,Integer transfers,RailTimetable pinned,Snapshot snapshot,
+                 Taxi.Request taxi,LocalDateTime deadline,int delaySeconds) {
         boolean booked(){return pinned!=null;}
     }
-    record Run(Result result,List<Candidate> candidates) {
+    record Run(Result result,List<Candidate> candidates,Option ordinary) {
         boolean found(){return !result.routes().isEmpty();}
         Option first(){return result.routes().getFirst();}
     }
@@ -58,10 +59,51 @@ final class ConnectionSearch {
     static Instant instant(LocalDateTime dt) { return dt.atZone(ZONE).toInstant(); }
     static LocalDateTime local(Instant t) { return LocalDateTime.ofInstant(t,ZONE); }
 
-    private List<Option> evaluate(Query q,List<Candidate> candidates,LocalDateTime start) {
+    private record Evaluation(List<Option> options,Option ordinary) {}
+
+    private List<Option> rank(Query q,List<Candidate> candidates,Instant start) {
         var snap=q.snapshot();
-        return Planner.rank(candidates,instant(start),Map.of(),Map.of(),q.walk(),"fast",
+        return Planner.rankGroup(candidates,start,Map.of(),Map.of(),q.walk(),"fast",
                 snap.forecast(),snap.asOf(),false,snap.calendar(),new Planner.Limits(null,q.transfers()));
+    }
+
+    private static int entryShortfall(Query q,Option option) {
+        if(!q.booked())return 0;
+        var rail=option.steps().stream().filter(s->s.mode()==Mode.RAIL).findFirst().orElseThrow();
+        return Math.max(0,q.delaySeconds-rail.railConnection().spareSeconds());
+    }
+
+    private static long late(Query q,Option option) {
+        if(q.deadline==null)return 0;
+        return Math.max(0,Duration.between(instant(q.deadline),option.arrival()).getSeconds());
+    }
+
+    // The same ticket can have a cheap public route and a faster station
+    // connection. Compare the four combinations before deduplicating a train.
+    private Evaluation evaluate(Query q,List<Candidate> candidates,LocalDateTime start) {
+        Instant when=instant(start);
+        if(!q.taxi.enabled() || candidates.stream().noneMatch(Taxi::usesCar)) {
+            var options=rank(q,candidates,when);
+            return new Evaluation(options,options.isEmpty()?null:options.getFirst());
+        }
+        var groups=candidates.stream().collect(java.util.stream.Collectors.groupingBy(Taxi::sides));
+        var ordinary=rank(q,groups.getOrDefault(0,List.of()),when);
+        var choices=new ArrayList<Option>();
+        if(!ordinary.isEmpty())choices.add(ordinary.getFirst());
+        for(int side=1;side<=3;side++) {
+            var list=groups.get(side);
+            if(list!=null)choices.addAll(rank(q,list,when));
+        }
+        // Missing the train is decisive. Among on-time options avoid a taxi
+        // unless it solves a timing problem or no public feeder is feasible.
+        var best=choices.stream().min(Comparator.comparingInt((Option o)->entryShortfall(q,o))
+                .thenComparingLong(o->late(q,o))
+                .thenComparingInt(o->o.taxi()==null?0:o.taxi().rides())
+                .thenComparingInt(Taxi::cost).thenComparing(Option::arrival)
+                .thenComparingInt(Option::transfers));
+        if(!ordinary.isEmpty() && best.isPresent() && entryShortfall(q,best.get())>0)
+            return new Evaluation(ordinary,ordinary.getFirst());
+        return new Evaluation(best.map(o->List.of(o)).orElseGet(()->List.of()),ordinary.isEmpty()?null:ordinary.getFirst());
     }
 
     Run at(Query q,LocalDateTime start) {
@@ -72,11 +114,12 @@ final class ConnectionSearch {
         var when=instant(start);
         if(!q.booked() && network.sameLocation(q.origin(),q.destination())) {
             return new Run(new Result("forecast",when,q.origin(),q.destination(),
-                    List.of(new Option(0,0,0,when,List.of())),List.copyOf(notes)),List.of());
+                    List.of(new Option(0,0,0,when,List.of())),List.copyOf(notes)),List.of(),null);
         }
         var list=service.search(q.origin,q.destination,q.walk,when,q.snapshot.forecast(),notes,
-                "fast",q.snapshot.calendar(),q.booked()?q.pinned:RailTimetable.EMPTY,q.booked());
-        var ranked=evaluate(q,list,start);
+                "fast",q.snapshot.calendar(),q.booked()?q.pinned:RailTimetable.EMPTY,q.booked(),q.taxi);
+        var selection=evaluate(q,list,start);
+        var ranked=selection.options;
         if(q.booked()) {
             var locked=q.pinned.links().getFirst();
             var run=locked.runs().getFirst();
@@ -90,11 +133,12 @@ final class ConnectionSearch {
                     throw new IllegalStateException("票面条件与算路结果不符");
             }
         }
-        return new Run(new Result("forecast",when,q.origin(),q.destination(),ranked,List.copyOf(notes)),list);
+        return new Run(new Result("forecast",when,q.origin(),q.destination(),ranked,List.copyOf(notes)),list,selection.ordinary);
     }
 
     private static boolean feasible(Query q,List<Option> options,LocalDateTime deadline) {
-        return !options.isEmpty() && (q.booked() || !options.getFirst().arrival().isAfter(instant(deadline)));
+        return !options.isEmpty() && (q.booked()?entryShortfall(q,options.getFirst())==0
+                :!options.getFirst().arrival().isAfter(instant(deadline)));
     }
 
     /**
@@ -123,7 +167,7 @@ final class ConnectionSearch {
         if(base.candidates.isEmpty())return at(q,upper);
         int confirms=0;
         for(var t=upper;!t.isBefore(lower);t=t.minusMinutes(1)) {
-            var plans=evaluate(q,base.candidates,t);
+            var plans=evaluate(q,base.candidates,t).options;
             if(!feasible(q,plans,deadline))continue;
             if(instant(t).equals(base.result.asOf()))return base;
             var verified=at(q,t);

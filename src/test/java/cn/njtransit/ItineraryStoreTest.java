@@ -23,6 +23,26 @@ class ItineraryStoreTest {
                 List.of(new Visit("面试","总统府",EXAMPLE_DAY.atTime(18,15),15,30))).normalized();
     }
 
+    @Test void publicTripsRemainCompatibleAndThePreferenceIsVersioned() throws Exception {
+        var defaults=plan("示例","C3868");
+        var old=json.<com.fasterxml.jackson.databind.node.ObjectNode>valueToTree(defaults);
+        old.remove("taxi");
+        assertEquals(defaults,json.treeToValue(old,TravelPlan.class));
+        var p=new TravelPlan(defaults.title(),defaults.origin(),defaults.startAt(),defaults.maxWalk(),
+                defaults.maxTransfers(),defaults.ticket(),defaults.visits(),"start").normalized();
+        var store=open();
+        var saved=store.save(A,null,null,defaults);
+        var revised=store.save(A,saved.id(),saved.revision(),p);
+        store.close();
+        var again=open();
+        try {
+            assertEquals(revised,again.list(A).getFirst());
+            var versions=again.history(A,saved.id());
+            assertEquals("start",versions.getFirst().plan().taxi());
+            assertEquals("off",versions.getLast().plan().taxi());
+        } finally {again.close();}
+    }
+
     @Test void revisionsSurviveRestartAndDeletionErasesHistory() {
         var first=open();
         var a=first.save(A,null,null,plan("一","C3868"));

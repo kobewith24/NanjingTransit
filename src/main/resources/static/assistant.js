@@ -35,7 +35,7 @@
       const seed={origin:source('origin'),destination:source('destination'),
         departure:fields.mode.value==='forecast'?fields.departure.value:null,arriveBy:fields.arriveBy.value||null,
         maxWalk:Number(fields.maxWalk.value),maxTransfers:fields.maxTransfers.value===''?null:Number(fields.maxTransfers.value),
-        preference:fields.preference.value,rail:needRail.checked?'only':fields.rail.value};
+        preference:fields.preference.value,rail:needRail.checked?'only':fields.rail.value,taxi:fields.taxi.value};
       forget();ask(null,null,seed);
     });
     if(config.demo)quick('扬州到南京','12月14日15:44 从扬州市图书馆到总统府，18:15前到，步行不超过5公里');
@@ -76,6 +76,7 @@
     fields.departure.value=q.departure||'';
     fields.rail.value=q.rail==='off'?'off':'auto';needRail.checked=q.rail==='only';
     fields.preference.value=q.preference;
+    fields.taxi.value=q.taxi||'off';
     if(!Array.from(fields.maxWalk.options).some(o=>Number(o.value)===q.maxWalk))
       fields.maxWalk.add(new Option(q.maxWalk+' 米',String(q.maxWalk)));
     fields.maxWalk.value=String(q.maxWalk);
@@ -92,6 +93,7 @@
     if(q.maxTransfers!=null)parts.push('最多换乘 '+q.maxTransfers+' 次');
     parts.push('步行 ≤ '+q.maxWalk+' 米',{auto:'可乘国铁',off:'排除国铁',only:'须含国铁'}[q.rail],
       {fast:'最早到达',walk:'少走路',transfers:'少换乘'}[q.preference]);
+    if(q.taxi && q.taxi!=='off')parts.push({start:'可打车到站',end:'可出站打车',both:'两端可打车'}[q.taxi]);
     return parts.join(' · ');
   }
   function trains(t){

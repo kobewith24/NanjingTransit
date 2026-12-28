@@ -5,6 +5,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.web.servlet.MockMvc;
+import static org.junit.jupiter.api.Assertions.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
@@ -135,6 +136,69 @@ class ApiTest {
         mvc.perform(get("/api/rail/trains").param("origin","扬州站").param("destination","南京").param("date","2026-02-30"))
                 .andExpect(status().isBadRequest());
         mvc.perform(get("/api/routes").param("rail","other")).andExpect(status().isBadRequest());
+    }
+
+    private com.fasterxml.jackson.databind.JsonNode connections(String to,String at,String taxi,String policy,
+                                                                  int walk,Integer transfers,String by) throws Exception {
+        var request=get("/api/routes").param("origin","扬州市图书馆").param("destination",to)
+                .param("mode","forecast").param("departure","2026-12-14T"+at)
+                .param("maxWalk",Integer.toString(walk)).param("rail",policy);
+        if(taxi!=null)request.param("taxi",taxi);
+        if(transfers!=null)request.param("maxTransfers",transfers.toString());
+        if(by!=null)request.param("arriveBy","2026-12-14T"+by);
+        var r=mvc.perform(request).andExpect(status().isOk()).andReturn().getResponse();
+        return new com.fasterxml.jackson.databind.ObjectMapper().readTree(r.getContentAsByteArray()).path("routes");
+    }
+
+    @Test void optionalTaxiRetainsTheNormalChoiceAndAllTimeGates() throws Exception {
+        var normal=connections("总统府","15:52",null,"auto",5000,null,null);
+        assertEquals(normal,connections("总统府","15:52","off","auto",5000,null,null));
+        assertFalse(normal.toString().contains("TAXI"));
+        var mixed=connections("总统府","15:52","start","auto",5000,null,null);
+        assertTrue(java.util.stream.StreamSupport.stream(mixed.spliterator(),false).anyMatch(normal.get(0)::equals));
+        var win=mixed.get(0);
+        assertEquals(7798,win.get("seconds").asInt());
+        assertEquals(1,win.at("/taxi/rides").asInt());
+        assertTrue(win.at("/taxi/toStation").asBoolean());
+        assertEquals(300,win.at("/taxi/waitSeconds").asInt());
+        assertEquals("C3868",win.at("/steps/3/railConnection/trainNumber").asText());
+        assertEquals(1800,win.at("/steps/3/railConnection/entrySeconds").asInt());
+        assertEquals("国铁出站",win.at("/steps/4/line").asText());
+        assertTrue(win.at("/steps/1/shape").size()>4);
+        assertTrue(connections("总统府","15:52","start","only",5000,1,"18:02").isEmpty());
+        assertTrue(connections("总统府","15:52","start","only",5000,2,"18:01").isEmpty());
+        assertTrue(connections("总统府","15:52","start","only",0,null,null).isEmpty());
+        assertFalse(connections("总统府","15:44","both","auto",5000,null,null).get(0).hasNonNull("taxi"));
+    }
+
+    @Test void lastTrainCanBeRescuedWithoutAnyOrdinaryCandidate() throws Exception {
+        assertTrue(connections("总统府","20:35","off","only",5000,null,null).isEmpty());
+        assertTrue(connections("总统府","20:35","end","only",5000,null,null).isEmpty());
+        var options=connections("总统府","20:35","both","only",5000,null,null);
+        assertTrue(options.size()>=2);
+        assertTrue(java.util.stream.StreamSupport.stream(options.spliterator(),false)
+                .anyMatch(o->o.at("/taxi/rides").asInt()==1));
+        assertTrue(java.util.stream.StreamSupport.stream(options.spliterator(),false)
+                .anyMatch(o->o.at("/taxi/rides").asInt()==2));
+        for(var route:options) {
+            assertEquals("C3251",route.at("/steps/3/railConnection/trainNumber").asText());
+            assertTrue(route.at("/taxi/toStation").asBoolean());
+            assertTrue(route.at("/taxi/highYuan").asInt()>=route.at("/taxi/lowYuan").asInt());
+            assertEquals(route.at("/taxi/rides").asInt()*300,route.at("/taxi/waitSeconds").asInt());
+            assertTrue(route.at("/steps/3/railConnection/spareSeconds").asInt()>=0);
+        }
+    }
+
+    @Test void noRailCanConnectToAnActualCoachAndCityTripsStayPublic() throws Exception {
+        var coaches=connections("南京南站","16:00","start","off",5000,null,null);
+        assertFalse(coaches.toString().contains("\"RAIL\""));
+        assertTrue(coaches.get(0).hasNonNull("taxi"));
+        assertTrue(coaches.get(0).at("/steps/3/coachConnection/spareSeconds").asInt(-1)>=0);
+        mvc.perform(get("/api/routes").param("mode","forecast").param("origin","明故宫").param("destination","总统府")
+                        .param("departure","2026-12-14T08:00").param("taxi","both"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.routes[0].seconds").value(718))
+                .andExpect(jsonPath("$.routes[*].taxi").isEmpty());
+        mvc.perform(get("/api/routes").param("taxi","only")).andExpect(status().isBadRequest());
     }
 
     @Test void shortWorkingStopsAtItsSectionBoundary() throws Exception {

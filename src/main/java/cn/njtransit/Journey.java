@@ -7,7 +7,12 @@ import static cn.njtransit.Planner.ZONE;
 /** Local, explicit query fields. IDs may differ from the readable labels of homonymous stops. */
 record Journey(String origin, String originLabel, String destination, String destinationLabel,
                LocalDateTime departure, LocalDateTime arriveBy, int maxWalk, Integer maxTransfers,
-               String preference, String rail) {
+               String preference, String rail, String taxi) {
+    Journey(String origin,String originLabel,String destination,String destinationLabel,
+            LocalDateTime departure,LocalDateTime arriveBy,int maxWalk,Integer maxTransfers,
+            String preference,String rail) {
+        this(origin,originLabel,destination,destinationLabel,departure,arriveBy,maxWalk,maxTransfers,preference,rail,"off");
+    }
     static Journey start(boolean demo) {
         return new Journey(null,null,null,null,
                 demo ? LocalDateTime.of(2026,12,14,15,44) : null,
@@ -16,7 +21,7 @@ record Journey(String origin, String originLabel, String destination, String des
 
     Journey choose(boolean start, String id,String label) {
         return new Journey(start?id:origin,start?label:originLabel,start?destination:id,start?destinationLabel:label,
-                departure,arriveBy,maxWalk,maxTransfers,preference,rail);
+                departure,arriveBy,maxWalk,maxTransfers,preference,rail,taxi);
     }
 
     Journey apply(TripLanguage.Change c, LocalDateTime now, boolean demo) {
@@ -52,7 +57,7 @@ record Journey(String origin, String originLabel, String destination, String des
             throw new IllegalArgumentException("最晚到达时间应晚于出发时间。如需跨天请写「次日 00:30 前到」。");
         Journey next=new Journey(origin,originLabel,destination,destinationLabel,leave,cutoff,
                 c.maxWalk==null?maxWalk:c.maxWalk, c.clearTransfers?null:c.maxTransfers==null?maxTransfers:c.maxTransfers,
-                Objects.requireNonNullElse(c.preference,preference),Objects.requireNonNullElse(c.rail,rail));
+                Objects.requireNonNullElse(c.preference,preference),Objects.requireNonNullElse(c.rail,rail),taxi);
         if(c.origin!=null)next=next.choose(true,c.origin,c.origin);
         if(c.destination!=null)next=next.choose(false,c.destination,c.destination);
         return next;
@@ -61,14 +66,14 @@ record Journey(String origin, String originLabel, String destination, String des
     Model.Result routes(TransitService service) {
         String mode=departure==null?"live":"forecast";
         return service.plan(origin,destination,mode,departure==null?"":departure.toString(),maxWalk,preference,rail,
-                new Planner.Limits(arriveBy==null?null:arriveBy.atZone(ZONE).toInstant(), maxTransfers));
+                new Planner.Limits(arriveBy==null?null:arriveBy.atZone(ZONE).toInstant(), maxTransfers),taxi);
     }
 
     Journey fastest() {
-        return new Journey(origin,originLabel,destination,destinationLabel,departure,arriveBy,maxWalk,maxTransfers,"fast",rail);
+        return new Journey(origin,originLabel,destination,destinationLabel,departure,arriveBy,maxWalk,maxTransfers,"fast",rail,taxi);
     }
 
     Journey withoutDeadlineByTime() {
-        return new Journey(origin,originLabel,destination,destinationLabel,departure,null,maxWalk,maxTransfers,"fast",rail);
+        return new Journey(origin,originLabel,destination,destinationLabel,departure,null,maxWalk,maxTransfers,"fast",rail,taxi);
     }
 }

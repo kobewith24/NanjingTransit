@@ -46,6 +46,34 @@ final class Planner {
     static List<Option> rank(List<Candidate> candidates,Instant now,Map<BusKey,List<Instant>> arrivals,Map<Leg,Road> roads,
                              int maxWalk,String preference,Forecast forecast,Instant cutoff,boolean localRoad,
                              CoachCalendar calendar, Limits limits) {
+        if(candidates.stream().noneMatch(Taxi::usesCar))
+            return rankGroup(candidates,now,arrivals,roads,maxWalk,preference,forecast,cutoff,localRoad,calendar,limits);
+        var ordinary=rankGroup(candidates.stream().filter(c->!Taxi.usesCar(c)).toList(),now,arrivals,roads,
+                maxWalk,preference,forecast,cutoff,localRoad,calendar,limits);
+        var mixed=rankGroup(candidates.stream().filter(Taxi::usesCar).toList(),now,arrivals,roads,
+                maxWalk,preference,forecast,cutoff,localRoad,calendar,limits);
+        if(ordinary.isEmpty())return mixed;
+        // Only pay for a real improvement under the requested preference. Keep
+        // a public alternative visible even if five faster trains are possible.
+        var best=ordinary.getFirst();
+        var result=new ArrayList<Option>();
+        for(var option:mixed) {
+            boolean improves=switch(preference) {
+                case "walk" -> option.walkMeters()<best.walkMeters() ||
+                        option.walkMeters()==best.walkMeters() && option.seconds()<best.seconds();
+                case "transfers" -> option.transfers()<best.transfers() ||
+                        option.transfers()==best.transfers() && option.seconds()<best.seconds();
+                default -> option.seconds()<best.seconds();
+            };
+            if(improves && result.size()<OPTION_LIMIT-1)result.add(option);
+        }
+        result.addAll(ordinary.subList(0,Math.min(ordinary.size(),OPTION_LIMIT-result.size())));
+        return List.copyOf(result);
+    }
+
+    static List<Option> rankGroup(List<Candidate> candidates,Instant now,Map<BusKey,List<Instant>> arrivals,Map<Leg,Road> roads,
+                                   int maxWalk,String preference,Forecast forecast,Instant cutoff,boolean localRoad,
+                                   CoachCalendar calendar,Limits limits) {
         Comparator<Option> byTime = Comparator.comparingInt(Option::seconds).thenComparingInt(Option::transfers);
         Comparator<Option> sort = switch (preference) {
             case "walk" -> Comparator.comparingInt(Option::walkMeters).thenComparing(byTime);
@@ -54,6 +82,7 @@ final class Planner {
         };
         Map<String, Option> options = new LinkedHashMap<>();
         for (Candidate candidate : candidates) {
+            if(Taxi.usesCar(candidate) && !Taxi.valid(candidate))continue;
             // A backup departure can use the same short feeder. Do not force an extra
             // transfer just because it was the first candidate that missed the earlier train.
             int choices=candidate.legs().stream().anyMatch(l->l.mode()==Mode.RAIL)?OPTION_LIMIT:1;
@@ -79,17 +108,28 @@ final class Planner {
         // hour just to spend less time in the station. Count local waits as well
         // so a tiny saving in distance need not introduce another bus change.
         var feeder=preference.equals("fast") ? Comparator.comparingInt(Option::seconds)
-                .thenComparingInt(Planner::accessSeconds).thenComparing(sort) : sort;
+                .thenComparingInt(Taxi::cost).thenComparingInt(Planner::accessSeconds).thenComparing(sort) : sort;
         var reference=new EnumMap<Ticket,Option>(Ticket.class);
         for(var option:options.values())reference.merge(ticket(option),option,
                 (a,b)->byTime.compare(a,b)<=0?a:b);
         var ordered=options.values().stream()
                 .filter(o->preference.equals("walk") && o.walkMeters()<reference.get(ticket(o)).walkMeters()
                         || !detour(o,reference.get(ticket(o)))).filter(o->!redundantTransfer(o,direct)).sorted(feeder)
-                .filter(o->ticket(o)==Ticket.NONE || seenTrips.add(o.steps().stream()
-                        .filter(s->Coaches.paid(s.line()) || s.mode()==Mode.RAIL).map(s->s.line()+s.board()+s.from()+s.to())
-                        .reduce("",String::concat))).toList();
-        return ordered.stream().sorted(sort).limit(OPTION_LIMIT).toList();
+                .filter(o->ticket(o)==Ticket.NONE || seenTrips.add(tripKey(o))).toList();
+        // Keep a cheaper, one-taxi way to catch the same train even when the
+        // second taxi would save a few seconds. Drop costly dominated variants.
+        return ordered.stream().filter(o->o.taxi()==null || o.taxi().rides()<2 ||
+                ordered.stream().noneMatch(alt->alt.taxi()!=null && alt.taxi().rides()==1
+                        && alt.seconds()<=o.seconds() && alt.walkMeters()<=o.walkMeters()
+                        && alt.transfers()<=o.transfers() && Taxi.cost(alt)<=Taxi.cost(o)))
+                .sorted(sort).limit(OPTION_LIMIT).toList();
+    }
+
+    private static String tripKey(Option option) {
+        String ticket=option.steps().stream().filter(s->Coaches.paid(s.line()) || s.mode()==Mode.RAIL)
+                .map(s->s.line()+s.board()+s.from()+s.to()).reduce("",String::concat);
+        var taxi=option.taxi();
+        return taxi==null?ticket:ticket+"/"+taxi.rides();
     }
 
     private static int accessSeconds(Option trip) {
@@ -206,6 +246,12 @@ final class Planner {
             int duration = leg.seconds();
             if (leg.mode() == Mode.WALK) {
                 walked += leg.meters();
+            } else if (leg.mode()==Mode.TAXI) {
+                boardings++;
+                board=cursor.plusSeconds(leg.waitEstimate());
+                duration=Taxi.seconds(leg,board);
+                wait="等车预留 5 分钟 · 未叫车";
+                ride="本地道路估算 · "+(RoadProfile.available(leg.direction())?leg.direction()+"分时路况":"基础车速")+" · 无实时车况";
             } else if (Coaches.paid(leg.line())) {
                 boardings++;
                 var next=Coaches.routes.get(leg.line()).next(cursor,calendar);

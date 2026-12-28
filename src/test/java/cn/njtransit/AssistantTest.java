@@ -40,6 +40,19 @@ class AssistantTest {
     private JsonNode turn(JsonNode before,String input)throws Exception {
         return send(request(before,input),200);
     }
+    @Test void formCanOptIntoStationFeedersAndAPlainRequestCannot() throws Exception {
+        var node=request(null,null);
+        node.putObject("form").put("origin","扬州市图书馆").put("destination","总统府")
+                .put("departure","2026-12-14T15:52").put("maxWalk",5000)
+                .put("preference","fast").put("rail","only").put("taxi","start");
+        var entered=send(node,200);
+        assertEquals("start",entered.at("/answer/query/taxi").asText());
+        assertTrue(entered.at("/answer/result/routes/0/taxi/toStation").asBoolean());
+        var normal=turn(null,BASE);
+        assertEquals("off",normal.at("/answer/query/taxi").asText());
+        assertFalse(normal.at("/answer/result/routes/0").hasNonNull("taxi"));
+    }
+
     @Test void comparisonKeepsOriginalAndCanBeAdopted() throws Exception {
         var a=send(request(null,BASE).put("useAi",true),200);
         assertFalse(a.get("usedAi").asBoolean());

@@ -43,7 +43,8 @@ final class PhoneEngine implements AutoCloseable {
             case "/api/rail/trains" -> service.trains(from,to,args.getOrDefault("date",""));
             case "/api/routes" -> service.plan(from,to,args.getOrDefault("mode","live"),
                     args.getOrDefault("departure",""),Integer.parseInt(args.getOrDefault("maxWalk","5000")),
-                    args.getOrDefault("preference","fast"),args.getOrDefault("rail","auto"));
+                    args.getOrDefault("preference","fast"),args.getOrDefault("rail","auto"),
+                    Planner.Limits.NONE,args.getOrDefault("taxi","off"));
             default -> throw new IllegalArgumentException("没有这个接口");
         };
         return json.writeValueAsBytes(result);

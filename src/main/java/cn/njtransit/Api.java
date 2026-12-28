@@ -33,7 +33,7 @@ class Api {
     // The archive page checks this public, read-only endpoint only on exit.
     @CrossOrigin(origins={"http://127.0.0.1:8766","http://localhost:8766"})
     @GetMapping("/status")
-    Map<String,Object> status() { return Map.of("status","UP","version","v1.4.4","cityRoutingConfigured",!demo && amap.configured(),"city","南京",
+    Map<String,Object> status() { return Map.of("status","UP","version","v1.5.0","cityRoutingConfigured",!demo && amap.configured(),"city","南京",
             "demo",demo,"rail",railService.status(),"coachDates",calendars.snapshot().dates(),"coachRefreshFailed",calendars.failed()); }
 
     @GetMapping("/rail/trains")
@@ -48,7 +48,8 @@ class Api {
             @RequestParam(defaultValue="总统府") String destination,@RequestParam(defaultValue="live") String mode,
             @RequestParam(defaultValue="") String departure,@RequestParam(defaultValue="5000") int maxWalk,
             @RequestParam(defaultValue="fast") String preference,@RequestParam(defaultValue="auto") String rail,
-            @RequestParam(defaultValue="") String arriveBy,@RequestParam(required=false) Integer maxTransfers) {
+            @RequestParam(defaultValue="") String arriveBy,@RequestParam(required=false) Integer maxTransfers,
+            @RequestParam(defaultValue="off") String taxi) {
         java.time.Instant deadline;
         try {
             deadline = arriveBy.isBlank() ? null : java.time.LocalDateTime.parse(arriveBy).atZone(Planner.ZONE).toInstant();
@@ -57,7 +58,7 @@ class Api {
         }
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())
                 .body(service.plan(origin.strip(),destination.strip(),mode,departure,maxWalk,preference,rail,
-                        new Planner.Limits(deadline, maxTransfers)));
+                        new Planner.Limits(deadline, maxTransfers),taxi));
     }
 
     @ExceptionHandler(SearchBusy.class)

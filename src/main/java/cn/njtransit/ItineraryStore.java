@@ -160,7 +160,14 @@ final class ItineraryStore {
     // Keep external model, timetable and routing calls outside this short transaction.
     synchronized Saved save(String space,String id,Long previous,TravelPlan plan) {
         String payload;
-        try { payload=json.writeValueAsString(plan); }
+        try {
+            // Retain the serialized form (and idempotency key) of old public-only trips.
+            if ("off".equals(plan.taxi())) {
+                com.fasterxml.jackson.databind.node.ObjectNode fields=json.valueToTree(plan);
+                fields.remove("taxi");
+                payload=json.writeValueAsString(fields);
+            } else payload=json.writeValueAsString(plan);
+        }
         catch(java.io.IOException e){throw new Unavailable(e);}
         String hash=digest(payload);
         String ticket=plan.ticket()==null?null:digest(plan.ticket().identity());

@@ -41,13 +41,19 @@ class TransitService {
     List<Candidate> search(String start,String end,int maxWalk,Instant when,Forecast model,
                                    Set<String> notes,String preference,CoachCalendar calendar,RailTimetable rail,
                                    boolean railOnly) {
+        return search(start,end,maxWalk,when,model,notes,preference,calendar,rail,railOnly,new Taxi.Request("off"));
+    }
+
+    List<Candidate> search(String start,String end,int maxWalk,Instant when,Forecast model,
+                           Set<String> notes,String preference,CoachCalendar calendar,RailTimetable rail,
+                           boolean railOnly,Taxi.Request taxi) {
         if(!cpu.tryAcquire()) {
             metrics.counter("transit.search.rejected").increment();
             throw new SearchBusy();
         }
         try {
             var result=metrics.timer("transit.search.duration","mode",model==null?"live":"forecast")
-                    .record(()->local.routes(start,end,maxWalk,when,model,notes,preference,calendar,rail,railOnly));
+                    .record(()->local.routes(start,end,maxWalk,when,model,notes,preference,calendar,rail,railOnly,taxi));
             metrics.summary("transit.search.candidates").record(result.size());
             return result;
         } finally { cpu.release(); }
@@ -94,6 +100,12 @@ class TransitService {
 
     Result plan(String start,String end,String mode,String departure,int maxWalk,String preference,String policy,
                 Planner.Limits limits) {
+        return plan(start,end,mode,departure,maxWalk,preference,policy,limits,"off");
+    }
+
+    Result plan(String start,String end,String mode,String departure,int maxWalk,String preference,String policy,
+                Planner.Limits limits,String taxiPolicy) {
+        var taxi=new Taxi.Request(taxiPolicy);
         if(!Set.of("auto","only","off").contains(policy))throw new IllegalArgumentException("铁路偏好无效");
         if (start.isBlank() || end.isBlank() || start.length()>80 || end.length()>80 || start.equals(end))
             throw new IllegalArgumentException("请输入两个不同的区域内地点，每个最多 80 个字符");
@@ -105,7 +117,7 @@ class TransitService {
         if(demo) notes.add("历史演示 · 使用内置班表，不代表当前运营情况。");
         Instant observed=clock.instant();
         var calendar=calendars==null?Coaches.calendar:calendars.snapshot();
-        if (mode.equals("morning")) return morning(start,end,maxWalk,preference,departure,observed,calendar,policy,limits);
+        if (mode.equals("morning")) return morning(start,end,maxWalk,preference,departure,observed,calendar,policy,limits,taxi);
         if(mode.equals("forecast") || !amap.configured())
             notes.add("本地公交以 2025 年站序为底，叠加已核对的 2026 年运营变更、公交班表及分季规则。跨市行程最多 9 段乘车，按所选交通方式比较。跨界公交使用归档城市的路况，低频线路、临时停运及末班衔接请向运营方核实。");
         if (mode.equals("forecast")) {
@@ -115,7 +127,7 @@ class TransitService {
             if (when.isBefore(observed.minusSeconds(60))) throw new IllegalArgumentException("预测出发时间应为现在或未来");
             limits.validate(when);
             var trains=trainsFor(start,end,policy,when.atZone(Planner.ZONE).toLocalDate(),observed,notes,null);
-            var candidates=search(start,end,maxWalk,when,forecast,notes,preference,calendar,trains,policy.equals("only"));
+            var candidates=search(start,end,maxWalk,when,forecast,notes,preference,calendar,trains,policy.equals("only"),taxi);
             var options=Planner.rank(candidates,when,Map.of(),Map.of(),maxWalk,preference,forecast,observed,false,calendar,limits);
             notes.add("公交线路历史不足时，南京、扬州、镇江、常州分别采用本市 2026 年 11 月 26 日至 12 月 6 日及 2025 年同期道路指数。滁州、马鞍山、宣城缺少分时指数，按基础车程估算。");
             notes.add("南京地铁按站点和方向核对常规首末班，日间按分时班距估算候车。节假日调整、临时加班车和排队时间请另行核实。");
@@ -126,16 +138,17 @@ class TransitService {
         }
         try (var live=new LiveQuery(io,budgetMillis,notes)) {
             limits.validate(observed);
-            return realtime(start,end,maxWalk,preference,observed,notes,live,calendar,policy,limits);
+            return realtime(start,end,maxWalk,preference,observed,notes,live,calendar,policy,limits,taxi);
         }
     }
 
     private Result realtime(String start,String end,int maxWalk,String preference,Instant observed,
-                            Set<String> notes,LiveQuery live,CoachCalendar calendar,String policy,Planner.Limits limits) {
+                            Set<String> notes,LiveQuery live,CoachCalendar calendar,String policy,Planner.Limits limits,Taxi.Request taxi) {
         List<Candidate> candidates=List.of();
         boolean onlineRoutes=!policy.equals("only") && amap.configured() && !local.requiresLocal(start) && !local.requiresLocal(end)
                 && !local.crossCityIfKnown(start,end);
         if(onlineRoutes) {
+            if(taxi.enabled())notes.add("打车仅用于跨市列车或城际客车接驳。同城行程沿用公共交通。");
             try { candidates=cityRoutes(start,end,notes,live); }
             catch(ProviderError failure) {
                 // A bare Amap coordinate is GCJ-02. Never reinterpret it as local WGS84.
@@ -147,7 +160,7 @@ class TransitService {
         }
         if(!onlineRoutes) {
             var trains=trainsFor(start,end,policy,observed.atZone(Planner.ZONE).toLocalDate(),observed,notes,live);
-            candidates=search(start,end,maxWalk,observed,null,notes,preference,calendar,trains,policy.equals("only"));
+            candidates=search(start,end,maxWalk,observed,null,notes,preference,calendar,trains,policy.equals("only"),taxi);
             notes.add("本地线网结合当前公交预报，步行按 OSM 路网计算。站内通道和接路距离为估算，首尾接驳不足 50 米忽略。");
         }
         var arrivals=new HashMap<BusKey,List<Instant>>();
@@ -211,7 +224,7 @@ class TransitService {
 
     // Compare absolute arrival times across morning departures while keeping time spent at home
     // outside the journey. All future legs use the local forecast and their own service dates.
-    private Result morning(String start,String end,int maxWalk,String preference,String reference,Instant observed,CoachCalendar calendar,String policy,Planner.Limits limits) {
+    private Result morning(String start,String end,int maxWalk,String preference,String reference,Instant observed,CoachCalendar calendar,String policy,Planner.Limits limits,Taxi.Request taxi) {
         ZonedDateTime requested;
         try { requested=LocalDateTime.parse(reference).atZone(Planner.ZONE); }
         catch(DateTimeException e){ throw new IllegalArgumentException("请选择查询时刻"); }
@@ -234,7 +247,7 @@ class TransitService {
         for (var when:starts) {
             if (when.isBefore(earliest)) continue;
             var notes=new LinkedHashSet<>(railNotes);
-            var candidates=search(start,end,maxWalk,when,forecast,notes,preference,calendar,trains,policy.equals("only"));
+            var candidates=search(start,end,maxWalk,when,forecast,notes,preference,calendar,trains,policy.equals("only"),taxi);
             var options=Planner.rank(candidates,when,Map.of(),Map.of(),maxWalk,preference,forecast,observed,false,calendar,limits);
             if (options.isEmpty()) continue;
             var first=options.getFirst().steps().stream().filter(s->s.mode()!=Mode.WALK).findFirst();

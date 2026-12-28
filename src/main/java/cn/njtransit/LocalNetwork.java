@@ -323,7 +323,99 @@ class LocalNetwork {
         return new Leg(Mode.WALK,"步行",from.name,to.name,"",seconds,path.meters(),0,"","",
                 path.points(),false,path.portals());
     }
-    private record WalkLink(int node,Leg leg) {}
+    private record WalkLink(int node,Leg leg,TaxiRoads.Link car) {
+        WalkLink(int node,Leg leg){this(node,leg,null);}
+
+        Label extend(Label before,java.time.Instant departure) {
+            int elapsed=before==null?0:before.seconds;
+            int walked=before==null?0:before.walked;
+            if(car==null)return new Label(before,leg,elapsed+leg.seconds(),walked+leg.meters());
+            var first=car.access();
+            var last=car.exit();
+            var access=new Label(before,first,elapsed+first.seconds(),walked+first.meters());
+            int board=access.seconds+leg.waitEstimate();
+            var ride=new Label(access,leg,board+Taxi.seconds(leg,departure.plusSeconds(board)),access.walked);
+            return new Label(ride,last,ride.seconds+last.seconds(),ride.walked+last.meters());
+        }
+    }
+
+    // A curb is usable only if the passenger can reach it on foot. For rail
+    // stations walk() routes through an existing, mapped interchange entrance.
+    private List<TaxiRoads.Curb> curbs(TaxiRoads roads,Stop place,int stopId,boolean pickup,boolean hub,int limit) {
+        int radius=hub?900:450;
+        var result=new ArrayList<TaxiRoads.Curb>();
+        var candidates=new LinkedHashSet<>(roads.nearby(place.point,radius));
+        if(hub && stations.containsKey(stopId)) {
+            for(var gate:changes.get(stopId))
+                candidates.addAll(roads.nearby(stops.get(gate.node).point,160).stream().limit(2).toList());
+        }
+        int budget=hub?Math.min(1200,limit):Math.min(650,Math.max(limit,50));
+        for(int id:candidates) {
+            var curb=new Stop(place.name+(pickup?"附近上车点":"附近下车点"),roads.point(id));
+            var leg=pickup?walk(place,stopId,curb,-1,budget,hub?60:0)
+                    :walk(curb,-1,place,stopId,budget,hub?60:0);
+            if(leg==null)continue;
+            if(!hub && leg.shortAccess())
+                leg=new Leg(Mode.WALK,"步行",leg.from(),leg.to(),"",0,0,0,"","",leg.shape());
+            if(leg.meters()<=limit)result.add(new TaxiRoads.Curb(id,leg));
+        }
+        result.sort(Comparator.comparingInt(c->c.walk().seconds()));
+        return result.stream().limit(5).toList();
+    }
+
+    private List<WalkLink> taxiLinks(Taxi.Request request,Stop point,Set<Integer> hubs,boolean start,int limit) {
+        if(!Taxi.allowed(request.mode,start) || hubs.isEmpty())return List.of();
+        var roads=TaxiRoads.local();
+        if(roads==null)return List.of();
+        var city=Region.require(point.point,false);
+        var result=new ArrayList<WalkLink>();
+        for(int id:hubs) {
+            var station=stops.get(id);
+            double gap=FootGraph.distance(station.point,point.point);
+            if(gap<800 || gap>Taxi.MAX_METERS || !city.equals(Region.find(station.point,false)))continue;
+            var path=request.find(point.point,id,start,limit,()->{
+                var outside=curbs(roads,point,endpointId(point),start,false,limit);
+                if(outside.isEmpty())return null;
+                var terminal=curbs(roads,station,id,!start,true,limit);
+                return roads.route(start?outside:terminal,start?terminal:outside,limit,city.name(),start);
+            });
+            if(path!=null)result.add(new WalkLink(id,path.ride(),path));
+        }
+        return result;
+    }
+
+    private void taxiCandidates(Taxi.Request request,Stop a,Stop b,List<WalkLink> access,List<WalkLink> exit,
+                                int limit,List<Candidate> out,java.time.Instant departure,Forecast model,
+                                CoachCalendar calendar,RailTimetable rail,boolean coaches) {
+        var starts=new TreeSet<Integer>();
+        var ends=new TreeSet<Integer>();
+        if(coaches) {
+            for(int id:coachStops) {
+                if(!Region.require(a.point,false).equals(Region.find(stops.get(id).point,false)))continue;
+                for(int lineId:linesAt[id]) {
+                    var line=lines.get(lineId);
+                    if(line.ids[0]!=id || !Coaches.paid(line.name))continue;
+                    int destination=line.ids[line.ids.length-1];
+                    if(!Region.require(b.point,false).equals(Region.find(stops.get(destination).point,false)))continue;
+                    if(Coaches.routes.get(line.name).next(departure,calendar).seconds()<0)continue;
+                    starts.add(id);ends.add(destination);
+                }
+            }
+        } else for(var link:rail.links()) {
+            starts.add(railIds.get(link.pair().from().code()));
+            ends.add(railIds.get(link.pair().to().code()));
+        }
+        var first=taxiLinks(request,a,starts,true,limit);
+        var last=taxiLinks(request,b,ends,false,limit);
+        // Run separately so faster or lower-walk taxi feeders can never remove
+        // the ordinary transit candidates. Each taxi also consumes one ride.
+        if(!first.isEmpty() && !exit.isEmpty())
+            scan(calendar,first,new Targets(exit),null,0,limit,out,departure,model,8,coaches,false,rail);
+        if(!last.isEmpty() && !access.isEmpty())
+            scan(calendar,access,new Targets(last),null,0,limit,out,departure,model,8,coaches,false,rail);
+        if(!first.isEmpty() && !last.isEmpty())
+            scan(calendar,first,new Targets(last),null,0,limit,out,departure,model,1,coaches,false,rail);
+    }
     private List<WalkLink> access(Stop point,int limit,boolean entering,int innerRadius,int radius,
                                   boolean hubsOnly,BitSet railTerminals) {
         var result=new ArrayList<WalkLink>();
@@ -383,6 +475,11 @@ class LocalNetwork {
     List<Candidate> routes(String origin,String destination,int maxWalk,java.time.Instant departure,
                            Forecast forecast,Set<String> notes,String preference,CoachCalendar calendar,
                            RailTimetable rail,boolean railOnly) {
+        return routes(origin,destination,maxWalk,departure,forecast,notes,preference,calendar,rail,railOnly,new Taxi.Request("off"));
+    }
+    List<Candidate> routes(String origin,String destination,int maxWalk,java.time.Instant departure,
+                           Forecast forecast,Set<String> notes,String preference,CoachCalendar calendar,
+                           RailTimetable rail,boolean railOnly,Taxi.Request taxi) {
         if(!rail.links().isEmpty()) {
             rail=new RailTimetable(rail.links().stream().filter(link->link.best(departure)!=null).toList());
             if(rail.links().isEmpty()) notes.add("计入进站预留后，当日已无可赶上的国铁班次。");
@@ -436,6 +533,16 @@ class LocalNetwork {
                 scan(calendar,access,targets,null,0,maxWalk,unconfirmed,departure,null,rounds,regional,true,RailTimetable.EMPTY);
         }
         result.addAll(unconfirmed);
+        if(taxi.enabled() && regional) {
+            int ordinary=result.size();
+            if(!rail.links().isEmpty())
+                taxiCandidates(taxi,a,b,access,exit,maxWalk,result,departure,forecast,calendar,rail,false);
+            if(!railOnly)
+                taxiCandidates(taxi,a,b,access,exit,maxWalk,result,departure,forecast,calendar,RailTimetable.EMPTY,true);
+            if(result.size()>ordinary)notes.add(Taxi.BASIS);
+            else notes.add(TaxiRoads.local()==null?"本地驾车路网不可用，仅计算公共交通。":
+                    "未找到可用的打车接驳。仅考虑同城车站两端的短途接驳，需有可衔接班次和可达上下车点。");
+        } else if(taxi.enabled())notes.add("打车仅用于跨市列车或城际客车的站前、站后接驳。同城行程沿用公共交通。");
         if(result.isEmpty()){
             if(access.isEmpty() || exit.isEmpty()){
                 String side=access.isEmpty()?(exit.isEmpty()?"起点和终点":"起点"):"终点";
@@ -630,8 +737,8 @@ class LocalNetwork {
             if (remainingRides.board[n.node]>rounds)continue;
             if(railway && stations.containsKey(n.node) && n.leg.meters()==0) atOrigin.set(n.node);
             changed.set(n.node);
-            if(ready.accepts(n.node,n.leg.seconds(),n.leg.meters(),false))
-                ready.put(n.node,new Label(null,n.leg,n.leg.seconds(),n.leg.meters()));
+            var initial=n.extend(null,departure);
+            if(ready.accepts(n.node,initial.seconds,initial.walked,false))ready.put(n.node,initial);
         }
         for(int round=0;round<rounds;round++) {
             if(changed.isEmpty()) break;
@@ -775,11 +882,10 @@ class LocalNetwork {
             }
             List<Label> finishes=new ArrayList<>();
             for(var n:exit) {
-                var last=n.leg;
                 for(var best:fronts.get(n.node)) {
                     if(railway && !best.usedRail)continue;
-                    int totalWalk=best.walked+last.meters();
-                    if(totalWalk<=limit) finishes.add(new Label(best,last,best.seconds+last.seconds(),totalWalk));
+                    var finish=n.extend(best,departure);
+                    if(finish.walked<=limit)finishes.add(finish);
                 }
             }
             finishes.sort(Comparator.comparingLong((Label l)->score(l,penalty)).thenComparingInt(Label::walked));

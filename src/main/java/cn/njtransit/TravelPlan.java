@@ -7,7 +7,14 @@ import java.util.regex.Pattern;
 
 /** Local Beijing times throughout the import boundary. Only confirmed, typed fields are persisted. */
 record TravelPlan(String title, String origin, LocalDateTime startAt, Integer maxWalk, Integer maxTransfers,
-                  Ticket ticket, List<Visit> visits) {
+                  Ticket ticket, List<Visit> visits, String taxi) {
+    TravelPlan {
+        if(taxi==null)taxi="off"; // Records saved before the optional feeder setting.
+    }
+    TravelPlan(String title,String origin,LocalDateTime startAt,Integer maxWalk,Integer maxTransfers,
+               Ticket ticket,List<Visit> visits) {
+        this(title,origin,startAt,maxWalk,maxTransfers,ticket,visits,"off");
+    }
     static final LocalDate EXAMPLE_DAY = LocalDate.of(2026,12,14);
     static final int MAX_VISITS = 6;
 
@@ -36,12 +43,14 @@ record TravelPlan(String title, String origin, LocalDateTime startAt, Integer ma
     record RailCheck(String status, String source, LocalDate snapshotDate, Ticket ticket,
                      int entryMinutes, int exitMinutes, List<String> notes) {}
     record Segment(String origin, String destination, LocalDateTime departure, LocalDateTime arrival,
-                   LocalDateTime deadline, Integer visitIndex, Model.Result routes) {}
+                   LocalDateTime deadline, Integer visitIndex, Model.Result routes, FeederCheck feeder) {}
+    record FeederCheck(String status,String message,LocalDateTime publicStationArrival,
+                       LocalDateTime publicArrival,Long publicSpareSeconds) {}
     record Backup(String number, String from, String to, LocalDateTime departure, LocalDateTime arrival) {}
     record Analysis(TravelPlan plan, boolean archive, String status, RailCheck rail,
                     List<Segment> segments, List<Issue> issues, List<Backup> alternatives,
                     LocalDateTime stationDeadline, LocalDateTime stationArrival, Long spareSeconds,
-                    LocalDateTime latestStart, Integer delayMinutes, int walked, int transfers) {}
+                    LocalDateTime latestStart, Integer delayMinutes, int walked, int transfers, Taxi.Estimate latestTaxi) {}
 
     static String field(String value, String label, int limit) {
         String text = value==null ? "" : Normalizer.normalize(value,Normalizer.Form.NFKC).strip();
@@ -117,10 +126,10 @@ record TravelPlan(String title, String origin, LocalDateTime startAt, Integer ma
         String defaultName=t==null?meetings.getFirst().name:t.number+" · "+t.from+" → "+t.to;
         String name=(title==null || title.isBlank())?defaultName:field(title,"行程名称",100);
         if(maxTransfers!=null)range(maxTransfers,0,20,"换乘上限");
-        return new TravelPlan(name,from,startAt,range(maxWalk,5000,50000,"步行上限"),maxTransfers,t,List.copyOf(meetings));
+        return new TravelPlan(name,from,startAt,range(maxWalk,5000,50000,"步行上限"),maxTransfers,t,List.copyOf(meetings),Taxi.policy(taxi));
     }
 
     TravelPlan withTicket(Ticket replacement) {
-        return new TravelPlan(title,origin,startAt,maxWalk,maxTransfers,replacement,visits);
+        return new TravelPlan(title,origin,startAt,maxWalk,maxTransfers,replacement,visits,taxi);
     }
 }
