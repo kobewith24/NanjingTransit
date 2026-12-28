@@ -45,7 +45,7 @@ function optionsChanged() {
   dateFields.sync(form.elements.departure);
   const acceptsRail=form.elements.rail.value==='auto';
   const allowTaxi=form.elements.taxi.value!=='off';
-  select('route-taxi-help').textContent=allowTaxi?'等车约 5 分钟':'仅限往返车站';
+  select('route-taxi-help').textContent=allowTaxi?'步行超限时考虑':'仅限往返车站';
   const ground=allowTaxi?'已排除国铁，可打车接驳城际客车。':'仅比较公交、地铁、步行与城际客车。';
   select('availability').textContent=demo ? (acceptsRail
     ? '历史演示 · 固定使用归档班次，不能作为当前出行依据。'
@@ -439,7 +439,7 @@ function displayResult(data,reference,previous=null,keepSide=false,offset=0,morn
       const fare=data.routes[0].taxi;
       select('status').textContent=taxiSide(fare)+' · 预算'+taxiPrice(fare)+'，车票另计。'+(train?(train.railConnection.online?'12306 在线时刻，请核对余票。':'请核对实际开行和余票。'):'');
     } else if(!data.routes.some(r=>r.taxi) && data.routes.length && data.notes.some(n=>n.includes('打车'))) {
-      const notice=data.notes.find(n=>n.includes('打车')&&!n.includes('每次预留'));
+      const notice=data.notes.find(n=>n.includes('打车')&&!n.includes('按本地道路估算'));
       select('status').textContent=notice||'按所选排序，公共交通更合适。';
     }
     for(const note of data.notes) select('notes').append(element('li',note));

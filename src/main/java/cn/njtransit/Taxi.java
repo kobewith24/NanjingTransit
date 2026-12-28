@@ -9,7 +9,7 @@ final class Taxi {
     static final int PICKUP_SECONDS=300;
     static final int MAX_METERS=30_000;
     static final String START="打车到站", END="出站打车";
-    static final String BASIS="打车按本地道路估算，每次预留 5 分钟等车。上下车点为示意，请核实可停车位置。预算不含动态加价、过路费和夜间附加费。";
+    static final String BASIS="仅在全程步行上限内无法步行接驳时比较打车。打车按本地道路估算，每次另预留 5 分钟等车。上下车点为示意，请核实可停车位置。预算不含动态加价、过路费和夜间附加费。";
 
     // Geometry only lives for this query (including backward departure probes).
     // Each boarding is re-timed against its actual ready time by the planner.
@@ -73,6 +73,23 @@ final class Taxi {
             boolean first=i==0 && ticket==1 && START.equals(leg.line());
             boolean last=i==rides.size()-1 && ticket==i-1 && END.equals(leg.line());
             if(!first && !last || leg.meters()<=0 || leg.meters()>MAX_METERS)return false;
+        }
+        return true;
+    }
+
+    // Direct walking replaces BOTH walks to and from this car. Keep all
+    // other transfers and the other end's access in the route-wide budget.
+    // A missing direct path means none was found within the search limit.
+    record Walking(Integer directMeters,int curbMeters) {
+        boolean needsCar(int totalWalk,int limit) {
+            return totalWalk<=limit && (directMeters==null || totalWalk-curbMeters+directMeters>limit);
+        }
+    }
+
+    static boolean needed(Candidate path,int totalWalk,int limit) {
+        if(totalWalk>limit)return false;
+        for(var leg:path.legs()) {
+            if(leg.mode()==Mode.TAXI && (leg.walking()==null || !leg.walking().needsCar(totalWalk,limit)))return false;
         }
         return true;
     }

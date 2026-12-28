@@ -23,7 +23,12 @@ final class Model {
     }
     record Leg(Mode mode, String line, String from, String to, String direction,
                int seconds, int meters, int waitEstimate, String first, String last, List<Point> shape, boolean schematic, List<Portal> portals, int offsetSeconds,
-               RailTimetable.Link rail) {
+               RailTimetable.Link rail,Taxi.Walking walking) {
+        Leg(Mode mode,String line,String from,String to,String direction,int seconds,int meters,int waitEstimate,
+            String first,String last,List<Point> shape,boolean schematic,List<Portal> portals,int offsetSeconds,
+            RailTimetable.Link rail) {
+            this(mode,line,from,to,direction,seconds,meters,waitEstimate,first,last,shape,schematic,portals,offsetSeconds,rail,null);
+        }
         Leg(Mode mode,String line,String from,String to,String direction,int seconds,int meters,int waitEstimate,
             String first,String last,List<Point> shape,boolean schematic,List<Portal> portals,int offsetSeconds) {
             this(mode,line,from,to,direction,seconds,meters,waitEstimate,first,last,shape,schematic,portals,offsetSeconds,null);

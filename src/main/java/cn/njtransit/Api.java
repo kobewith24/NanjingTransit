@@ -33,7 +33,7 @@ class Api {
     // The archive page checks this public, read-only endpoint only on exit.
     @CrossOrigin(origins={"http://127.0.0.1:8766","http://localhost:8766"})
     @GetMapping("/status")
-    Map<String,Object> status() { return Map.of("status","UP","version","v1.5.0","cityRoutingConfigured",!demo && amap.configured(),"city","南京",
+    Map<String,Object> status() { return Map.of("status","UP","version","v1.5.2","cityRoutingConfigured",!demo && amap.configured(),"city","南京",
             "demo",demo,"rail",railService.status(),"coachDates",calendars.snapshot().dates(),"coachRefreshFailed",calendars.failed()); }
 
     @GetMapping("/rail/trains")

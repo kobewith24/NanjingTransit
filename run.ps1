@@ -4,7 +4,7 @@ $startedOllama = $null
 $wroteMarker = $false
 Push-Location -LiteralPath $PSScriptRoot
 try {
-    $jar = 'target/nanjing-transit-1.5.0.jar'
+    $jar = 'target/nanjing-transit-1.5.2.jar'
     $webPort = if ($env:PORT) { [int]$env:PORT } elseif ($Demo) { 8766 } else { 8765 }
     if ($webPort -lt 1 -or $webPort -gt 65535) { throw 'Invalid PORT.' }
     $url = "http://127.0.0.1:$webPort/"

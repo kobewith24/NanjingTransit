@@ -334,7 +334,8 @@ class LocalNetwork {
             var last=car.exit();
             var access=new Label(before,first,elapsed+first.seconds(),walked+first.meters());
             int board=access.seconds+leg.waitEstimate();
-            var ride=new Label(access,leg,board+Taxi.seconds(leg,departure.plusSeconds(board)),access.walked);
+            int drive=Taxi.seconds(leg,departure.plusSeconds(board));
+            var ride=new Label(access,leg,board+drive,access.walked);
             return new Label(ride,last,ride.seconds+last.seconds(),ride.walked+last.meters());
         }
     }
@@ -363,7 +364,10 @@ class LocalNetwork {
         return result.stream().limit(5).toList();
     }
 
-    private List<WalkLink> taxiLinks(Taxi.Request request,Stop point,Set<Integer> hubs,boolean start,int limit) {
+    // Match the actual, directed walk to the same station, including its
+    // concourse. The opposite end's walking distance is known only at finish.
+    private List<WalkLink> taxiLinks(Taxi.Request request,Stop point,Set<Integer> hubs,List<WalkLink> walks,
+                                     boolean start,int limit) {
         if(!Taxi.allowed(request.mode,start) || hubs.isEmpty())return List.of();
         var roads=TaxiRoads.local();
         if(roads==null)return List.of();
@@ -372,14 +376,17 @@ class LocalNetwork {
         for(int id:hubs) {
             var station=stops.get(id);
             double gap=FootGraph.distance(station.point,point.point);
-            if(gap<800 || gap>Taxi.MAX_METERS || !city.equals(Region.find(station.point,false)))continue;
+            if(gap>Taxi.MAX_METERS || !city.equals(Region.find(station.point,false)))continue;
+            Integer direct=walks.stream().filter(w->w.node==id).map(w->w.leg.meters()).min(Integer::compare).orElse(null);
+            if(direct!=null && direct==0)continue;
             var path=request.find(point.point,id,start,limit,()->{
                 var outside=curbs(roads,point,endpointId(point),start,false,limit);
                 if(outside.isEmpty())return null;
                 var terminal=curbs(roads,station,id,!start,true,limit);
-                return roads.route(start?outside:terminal,start?terminal:outside,limit,city.name(),start);
+                return roads.route(start?outside:terminal,start?terminal:outside,limit,city.name(),start,direct);
             });
-            if(path!=null)result.add(new WalkLink(id,path.ride(),path));
+            if(path!=null && (direct==null || direct>path.ride().walking().curbMeters()))
+                result.add(new WalkLink(id,path.ride(),path));
         }
         return result;
     }
@@ -405,8 +412,8 @@ class LocalNetwork {
             starts.add(railIds.get(link.pair().from().code()));
             ends.add(railIds.get(link.pair().to().code()));
         }
-        var first=taxiLinks(request,a,starts,true,limit);
-        var last=taxiLinks(request,b,ends,false,limit);
+        var first=taxiLinks(request,a,starts,access,true,limit);
+        var last=taxiLinks(request,b,ends,exit,false,limit);
         // Run separately so faster or lower-walk taxi feeders can never remove
         // the ordinary transit candidates. Each taxi also consumes one ride.
         if(!first.isEmpty() && !exit.isEmpty())
@@ -416,6 +423,20 @@ class LocalNetwork {
         if(!first.isEmpty() && !last.isEmpty())
             scan(calendar,first,new Targets(last),null,0,limit,out,departure,model,1,coaches,false,rail);
     }
+    // Ordinary stop discovery tops out at 5 km. A larger user allowance still
+    // needs a real sidewalk comparison at each relevant rail/coach terminal.
+    private void longerStationWalks(Stop point,boolean entering,int limit,BitSet terminals,List<WalkLink> out) {
+        int user=endpointId(point);
+        var city=Region.require(point.point,false);
+        for(int id=terminals.nextSetBit(0);id>=0;id=terminals.nextSetBit(id+1)) {
+            var station=stops.get(id);
+            double gap=FootGraph.distance(point.point,station.point);
+            if(gap<=5000 || gap>limit+.5 || !city.equals(Region.find(station.point,false)))continue;
+            var path=entering?walk(point,user,station,id,limit,0):walk(station,id,point,user,limit,0);
+            if(path!=null && path.meters()<=limit)out.add(new WalkLink(id,path));
+        }
+    }
+
     private List<WalkLink> access(Stop point,int limit,boolean entering,int innerRadius,int radius,
                                   boolean hubsOnly,BitSet railTerminals) {
         var result=new ArrayList<WalkLink>();
@@ -510,6 +531,12 @@ class LocalNetwork {
                 int hubRadius = Math.min(5000,maxWalk);
                 access.addAll(access(a,maxWalk,true,1365,hubRadius,true,railTerminals));
                 exit.addAll(access(b,maxWalk,false,1365,hubRadius,true,railTerminals));
+                if(taxi.enabled() && regional && maxWalk>hubRadius) {
+                    var hubs=(BitSet)railTerminals.clone();
+                    if(!railOnly)for(int id:coachStops)hubs.set(id);
+                    if(Taxi.allowed(taxi.mode,true))longerStationWalks(a,true,maxWalk,hubs,access);
+                    if(Taxi.allowed(taxi.mode,false))longerStationWalks(b,false,maxWalk,hubs,exit);
+                }
             }
             previous=radius;
             if(access.isEmpty() || exit.isEmpty())continue;
@@ -541,7 +568,7 @@ class LocalNetwork {
                 taxiCandidates(taxi,a,b,access,exit,maxWalk,result,departure,forecast,calendar,RailTimetable.EMPTY,true);
             if(result.size()>ordinary)notes.add(Taxi.BASIS);
             else notes.add(TaxiRoads.local()==null?"本地驾车路网不可用，仅计算公共交通。":
-                    "未找到可用的打车接驳。仅考虑同城车站两端的短途接驳，需有可衔接班次和可达上下车点。");
+                    "步行能满足全程上限时优先步行。未找到需要打车且能衔接班次的方案。");
         } else if(taxi.enabled())notes.add("打车仅用于跨市列车或城际客车的站前、站后接驳。同城行程沿用公共交通。");
         if(result.isEmpty()){
             if(access.isEmpty() || exit.isEmpty()){
@@ -735,9 +762,9 @@ class LocalNetwork {
         var atOrigin=new BitSet();
         for(var n:access) {
             if (remainingRides.board[n.node]>rounds)continue;
+            var initial=n.extend(null,departure);
             if(railway && stations.containsKey(n.node) && n.leg.meters()==0) atOrigin.set(n.node);
             changed.set(n.node);
-            var initial=n.extend(null,departure);
             if(ready.accepts(n.node,initial.seconds,initial.walked,false))ready.put(n.node,initial);
         }
         for(int round=0;round<rounds;round++) {
@@ -893,8 +920,12 @@ class LocalNetwork {
             for(var finish:finishes) {
                 var path=candidate(finish);
                 if(path.returnsToStop())continue;
+                // Keep the faster, walkable template for comparison: a dominated
+                // detour must not qualify the same station for a taxi.
+                boolean walkable=Taxi.usesCar(path) && !Taxi.needed(path,finish.walked,limit);
                 out.add(path);
                 if(!feeders.isEmpty())addEarlierFeeder(finish,feeders,limit,out);
+                if(walkable)continue;
                 if(railway && pareto && forecast!=null && finish.seconds<bestArrival) {
                     bestArrival=finish.seconds;
                     lastAccess=latestAccess(rail,departure,bestArrival);

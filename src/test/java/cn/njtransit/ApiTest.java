@@ -151,24 +151,63 @@ class ApiTest {
     }
 
     @Test void optionalTaxiRetainsTheNormalChoiceAndAllTimeGates() throws Exception {
-        var normal=connections("总统府","15:52",null,"auto",5000,null,null);
-        assertEquals(normal,connections("总统府","15:52","off","auto",5000,null,null));
+        var normal=connections("南京南站","15:44",null,"auto",5000,null,null);
+        assertEquals(normal,connections("南京南站","15:44","off","auto",5000,null,null));
         assertFalse(normal.toString().contains("TAXI"));
-        var mixed=connections("总统府","15:52","start","auto",5000,null,null);
+        var mixed=connections("南京南站","15:44","start","auto",5000,null,null);
         assertTrue(java.util.stream.StreamSupport.stream(mixed.spliterator(),false).anyMatch(normal.get(0)::equals));
         var win=mixed.get(0);
-        assertEquals(7798,win.get("seconds").asInt());
+        assertEquals(8280,win.get("seconds").asInt());
         assertEquals(1,win.at("/taxi/rides").asInt());
         assertTrue(win.at("/taxi/toStation").asBoolean());
         assertEquals(300,win.at("/taxi/waitSeconds").asInt());
-        assertEquals("C3868",win.at("/steps/3/railConnection/trainNumber").asText());
+        assertEquals("D3187",win.at("/steps/3/railConnection/trainNumber").asText());
         assertEquals(1800,win.at("/steps/3/railConnection/entrySeconds").asInt());
+        assertTrue(win.at("/taxi/rideSeconds").asInt()>=600);
         assertEquals("国铁出站",win.at("/steps/4/line").asText());
         assertTrue(win.at("/steps/1/shape").size()>4);
-        assertTrue(connections("总统府","15:52","start","only",5000,1,"18:02").isEmpty());
-        assertTrue(connections("总统府","15:52","start","only",5000,2,"18:01").isEmpty());
-        assertTrue(connections("总统府","15:52","start","only",0,null,null).isEmpty());
+        assertTrue(connections("南京南站","15:44","start","only",5000,0,"18:02").isEmpty());
+        assertTrue(connections("南京南站","15:44","start","only",5000,2,"18:01").isEmpty());
+        assertTrue(connections("南京南站","15:44","start","only",0,null,null).isEmpty());
         assertFalse(connections("总统府","15:44","both","auto",5000,null,null).get(0).hasNonNull("taxi"));
+    }
+
+    @Test void compareDoorToDoorWalkAgainstTheLimitBeforeUsingATaxi() throws Exception {
+        var transit=connections("总统府","15:52","off","only",5000,null,null);
+        // The walk to 扬州站 is 2775 m. The walk out of 南京站 and the
+        // transfer from 大行宫 to the destination add another 100 + 411 m.
+        for(int meters:java.util.List.of(3286,5000)) {
+            var enough=connections("总统府","15:52","start","only",meters,null,null);
+            assertEquals(transit.get(0),enough.get(0));
+            assertFalse(enough.get(0).hasNonNull("taxi"));
+            assertTrue(enough.get(0).toString().contains("C426"));
+        }
+        // The 5-minute ride is valid when walking to the train would exceed
+        // the budget, provided the 367 m of curb walks and the last 511 m fit.
+        for(int meters:java.util.List.of(878,1000,3285)) {
+            var first=connections("总统府","15:52","start","only",meters,null,"18:02").get(0);
+            assertEquals(878,first.get("walkMeters").asInt());
+            assertTrue(first.at("/taxi/toStation").asBoolean());
+            assertTrue(first.at("/taxi/rideSeconds").asInt()<600);
+            assertEquals("C3868",first.at("/steps/3/railConnection/trainNumber").asText());
+        }
+        assertTrue(connections("总统府","15:52","start","only",877,null,"18:02").isEmpty());
+        assertTrue(connections("总统府","15:52","off","only",1000,null,"18:02").isEmpty());
+        assertTrue(connections("总统府","15:52","both","only",5000,null,"18:02").isEmpty());
+    }
+
+    @Test void largeAllowanceDoesNotTurnTheStopSearchRadiusIntoAWalkingLimit() throws Exception {
+        var limited=connections("灵谷寺公园","15:44","end","only",5000,null,null);
+        var wide=connections("灵谷寺公园","15:44","end","only",50000,null,null);
+        assertTrue(limited.get(0).at("/taxi/fromStation").asBoolean());
+        assertFalse(wide.get(0).hasNonNull("taxi"));
+    }
+
+    @Test void avoidChargingForTwoTaxisForTheSameArrivalWhenOneIsEnough() throws Exception {
+        var options=connections("灵谷寺公园","15:44","both","only",1000,null,null);
+        assertEquals(1,options.get(0).at("/taxi/rides").asInt());
+        assertTrue(options.get(0).at("/taxi/fromStation").asBoolean());
+        assertTrue(options.get(0).get("walkMeters").asInt()<=1000);
     }
 
     @Test void lastTrainCanBeRescuedWithoutAnyOrdinaryCandidate() throws Exception {

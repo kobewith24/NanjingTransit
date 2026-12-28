@@ -42,12 +42,13 @@ class AssistantTest {
     }
     @Test void formCanOptIntoStationFeedersAndAPlainRequestCannot() throws Exception {
         var node=request(null,null);
-        node.putObject("form").put("origin","扬州市图书馆").put("destination","总统府")
-                .put("departure","2026-12-14T15:52").put("maxWalk",5000)
+        node.putObject("form").put("origin","扬州市图书馆").put("destination","南京南站")
+                .put("departure","2026-12-14T15:44").put("maxWalk",5000)
                 .put("preference","fast").put("rail","only").put("taxi","start");
         var entered=send(node,200);
         assertEquals("start",entered.at("/answer/query/taxi").asText());
         assertTrue(entered.at("/answer/result/routes/0/taxi/toStation").asBoolean());
+        assertTrue(entered.at("/answer/result/routes/0/taxi/rideSeconds").asInt()>=600);
         var normal=turn(null,BASE);
         assertEquals("off",normal.at("/answer/query/taxi").asText());
         assertFalse(normal.at("/answer/result/routes/0").hasNonNull("taxi"));

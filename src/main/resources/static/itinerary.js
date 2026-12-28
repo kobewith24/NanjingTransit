@@ -200,7 +200,7 @@
   }
   function setTaxi(mode) {
     $('trip-taxi').value=mode||'off';
-    $('trip-taxi-help').textContent=$('trip-taxi').value==='off'?'仅限往返车站':'每次预留 5 分钟等车';
+    $('trip-taxi-help').textContent=$('trip-taxi').value==='off'?'仅限往返车站':'步行超限时考虑';
   }
   $('trip-taxi').addEventListener('change',()=>setTaxi($('trip-taxi').value));
   function draft(plan={},stored=null) {

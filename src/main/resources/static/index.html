@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#293f60"><title>南京通勤 · 路线与行程</title><link rel="stylesheet" href="/app.css?v=231"><link rel="stylesheet" href="/vendor/leaflet.css"><script defer src="/vendor/leaflet.js"></script><script defer src="/vendor/coordtransform.js"></script><link rel="stylesheet" href="/vendor/maplibre-gl.css"><script defer src="/vendor/maplibre-gl.js"></script><script defer src="/route-layer.js?v=150"></script><script defer src="/region-map.js"></script><script defer src="/map-picker.js?v=142"></script><script defer src="/date-fields.js?v=143"></script><script defer src="/app.js?v=150"></script><link rel="stylesheet" href="/workspace.css?v=143"><link rel="stylesheet" href="/assistant.css?v=132"><script defer src="/assistant.js?v=150"></script><link rel="stylesheet" href="/itinerary.css?v=143"><script defer src="/itinerary.js?v=150"></script><link rel="stylesheet" href="/taxi.css?v=150"></head>
-<body><div class="landscape" aria-hidden="true"></div><header><div class="header-inner"><span class="mark" aria-hidden="true">宁</span><div><h1>南京通勤 <small class="release">v1.5.0</small></h1><p>高铁动车 · 地铁 · 公交 · 步行</p></div>
+<meta name="theme-color" content="#293f60"><title>南京通勤 · 路线与行程</title><link rel="stylesheet" href="/app.css?v=231"><link rel="stylesheet" href="/vendor/leaflet.css"><script defer src="/vendor/leaflet.js"></script><script defer src="/vendor/coordtransform.js"></script><link rel="stylesheet" href="/vendor/maplibre-gl.css"><script defer src="/vendor/maplibre-gl.js"></script><script defer src="/route-layer.js?v=150"></script><script defer src="/region-map.js"></script><script defer src="/map-picker.js?v=142"></script><script defer src="/date-fields.js?v=143"></script><script defer src="/app.js?v=152"></script><link rel="stylesheet" href="/workspace.css?v=143"><link rel="stylesheet" href="/assistant.css?v=132"><script defer src="/assistant.js?v=150"></script><link rel="stylesheet" href="/itinerary.css?v=143"><script defer src="/itinerary.js?v=152"></script><link rel="stylesheet" href="/taxi.css?v=150"></head>
+<body><div class="landscape" aria-hidden="true"></div><header><div class="header-inner"><span class="mark" aria-hidden="true">宁</span><div><h1>南京通勤 <small class="release">v1.5.2</small></h1><p>高铁动车 · 地铁 · 公交 · 步行</p></div>
 <a class="credit" href="/data-sources.html#photo">玄武湖 · 梧桐大道　摄影署名</a></div></header>
 <main><section class="search-panel">
 <!-- desktop-itinerary -->
@@ -42,7 +42,7 @@
             打车接驳
           </label>
           <span id="trip-taxi-help">仅限往返车站</span>
-          <select id="trip-taxi" autocomplete="off" aria-describedby="trip-taxi-help">
+          <select id="trip-taxi" autocomplete="off" title="直接步行接驳会使全程步行超限，或上限内未找到步行通路时，才比较打车。上下车点的步行也计入上限。" aria-describedby="trip-taxi-help">
             <option value="off" selected>不打车</option>
             <option value="start">仅去车站</option>
             <option value="end">仅出站后</option>
@@ -191,7 +191,7 @@
     打车接驳
   </label>
   <span id="route-taxi-help">仅限往返车站</span>
-  <select id="route-taxi" name="taxi" autocomplete="off" aria-describedby="route-taxi-help">
+  <select id="route-taxi" name="taxi" autocomplete="off" title="直接步行接驳会使全程步行超限，或上限内未找到步行通路时，才比较打车。上下车点的步行也计入上限。" aria-describedby="route-taxi-help">
     <option value="off" selected>不打车</option>
     <option value="start">仅去车站</option>
     <option value="end">仅出站后</option>

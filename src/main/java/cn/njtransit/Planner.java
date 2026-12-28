@@ -78,22 +78,34 @@ final class Planner {
         Comparator<Option> sort = switch (preference) {
             case "walk" -> Comparator.comparingInt(Option::walkMeters).thenComparing(byTime);
             case "transfers" -> Comparator.comparingInt(Option::transfers).thenComparing(byTime);
-            default -> byTime.thenComparingInt(Option::walkMeters);
+            default -> byTime.thenComparingInt(Taxi::cost).thenComparingInt(Option::walkMeters);
         };
         Map<String, Option> options = new LinkedHashMap<>();
+        Map<String,List<Option>> walkable=new HashMap<>();
         for (Candidate candidate : candidates) {
-            if(Taxi.usesCar(candidate) && !Taxi.valid(candidate))continue;
+            boolean withTaxi=Taxi.usesCar(candidate);
+            if(withTaxi && !Taxi.valid(candidate))continue;
             // A backup departure can use the same short feeder. Do not force an extra
             // transfer just because it was the first candidate that missed the earlier train.
             int choices=candidate.legs().stream().anyMatch(l->l.mode()==Mode.RAIL)?OPTION_LIMIT:1;
             for(int choice=0;choice<choices;choice++) {
                 Option option=evaluate(candidate,now,arrivals,roads,forecast,cutoff,localRoad,calendar,choice);
                 if(option==null || option.walkMeters()>maxWalk || !limits.allows(option))continue;
+                if(withTaxi && !Taxi.needed(candidate,option.walkMeters(),maxWalk)) {
+                    walkable.computeIfAbsent(feederKey(option),k->new ArrayList<>()).add(option);
+                    continue;
+                }
                 String identity=option.steps().stream().map(l->l.mode()+"/"+l.line()+"/"+l.from()+"/"+l.to())
                         .collect(java.util.stream.Collectors.joining("|"));
                 options.merge(identity,option,(a,b)->sort.compare(a,b)<=0?a:b);
             }
         }
+        // A longer transfer on the opposite side of the same departure must
+        // not be used to manufacture a walking-budget overrun.
+        if(!walkable.isEmpty())options.values().removeIf(o->o.taxi()!=null &&
+                walkable.getOrDefault(feederKey(o),List.of()).stream().anyMatch(better->
+                        better.seconds()<=o.seconds() && better.transfers()<=o.transfers()
+                        && better.walkMeters()<=o.walkMeters()));
         // A trip that needs the next morning's service should not displace
         // a continuous alternative solely because it saves a walk or a transfer.
         int continuous=options.values().stream().filter(o->o.overnightWaitSeconds()==0)
@@ -123,6 +135,10 @@ final class Planner {
                         && alt.seconds()<=o.seconds() && alt.walkMeters()<=o.walkMeters()
                         && alt.transfers()<=o.transfers() && Taxi.cost(alt)<=Taxi.cost(o)))
                 .sorted(sort).limit(OPTION_LIMIT).toList();
+    }
+
+    private static String feederKey(Option option) {
+        return tripKey(option)+(option.taxi().toStation()?"/start":"/end");
     }
 
     private static String tripKey(Option option) {

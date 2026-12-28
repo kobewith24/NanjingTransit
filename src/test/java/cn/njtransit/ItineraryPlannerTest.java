@@ -64,12 +64,15 @@ class ItineraryPlannerTest {
     }
 
     private TravelPlan withFeeder(String policy,LocalDateTime start,String place,LocalDateTime deadline) {
-        return new TravelPlan("接驳", "扬州市图书馆",start,5000,null,ticket(),
+        return withFeeder("扬州市图书馆",policy,start,place,deadline);
+    }
+    private TravelPlan withFeeder(String from,String policy,LocalDateTime start,String place,LocalDateTime deadline) {
+        return new TravelPlan("接驳",from,start,5000,null,ticket(),
                 List.of(new Visit("签到",place,deadline,0,20)),policy);
     }
 
     @Test void lateStationArrivalCanBeRescuedButTheTicketAndOtherConflictsStay() {
-        var p=withFeeder("both",at(15,44),"总统府",at(18,30));
+        var p=withFeeder("扬州·瘦西湖","both",at(15,25),"总统府",at(18,30));
         var regular=plan(p,0);
         assertNull(regular.segments().getFirst().routes().routes().getFirst().taxi());
         assertEquals("PUBLIC",regular.segments().getFirst().feeder().status());
@@ -77,14 +80,17 @@ class ItineraryPlannerTest {
         var trial=plan(p,10);
         var leg=trial.segments().getFirst();
         assertEquals("ENTRY",leg.feeder().status());
-        assertEquals(-103L,leg.feeder().publicSpareSeconds());
+        assertEquals(-325L,leg.feeder().publicSpareSeconds());
         assertNull(leg.feeder().publicArrival());
         assertEquals("C3868",trial.plan().ticket().number());
         assertTrue(trial.spareSeconds()>=0);
         assertTrue(leg.routes().routes().getFirst().taxi().toStation());
-        assertEquals("warning",trial.status());
-        assertTrue(trial.issues().stream().anyMatch(i->i.code().equals("TIGHT_TRAIN")));
-        assertEquals("conflict",plan(withFeeder("end",at(15,44),"总统府",at(18,30)),10).status());
+        assertEquals("ok",trial.status());
+        assertTrue(leg.routes().routes().getFirst().taxi().rideSeconds()>=600);
+        var tight=plan(p,22);
+        assertEquals("warning",tight.status());
+        assertTrue(tight.issues().stream().anyMatch(i->i.code().equals("TIGHT_TRAIN")));
+        assertEquals("conflict",plan(withFeeder("扬州·瘦西湖","end",at(15,25),"总统府",at(18,30)),10).status());
         assertEquals("conflict",plan(p,40).status());
         var other=new TravelPlan("会议","明故宫",at(15,0),5000,null,null,
                 List.of(new Visit("会议","大行宫",at(18,30),0,10))).normalized();
@@ -105,7 +111,7 @@ class ItineraryPlannerTest {
         assertEquals(1,taxi.rides());
         assertEquals(497L,result.spareSeconds());
         assertEquals("conflict",plan(withFeeder("start",at(15,44),"灵谷寺公园",at(18,20)),0).status());
-        var both=plan(withFeeder("both",at(15,55),"灵谷寺公园",at(18,20)),0);
+        var both=plan(withFeeder("扬州·瘦西湖","both",at(15,44),"灵谷寺公园",at(18,20)),0);
         assertEquals(2,both.segments().getFirst().routes().routes().getFirst().taxi().rides());
         assertTrue(both.stationArrival().isBefore(both.stationDeadline()));
         assertTrue(both.segments().getFirst().arrival().isBefore(at(18,20)));
@@ -114,15 +120,46 @@ class ItineraryPlannerTest {
     }
 
     @Test void lateDepartureCannotBeHiddenByAnUnrequestedCarOrAnotherTrain() {
-        var publicOnly=plan(withFeeder("off",at(15,56),"总统府",at(18,30)),0);
+        var publicOnly=plan(withFeeder("扬州·瘦西湖","off",at(15,44),"总统府",at(18,30)),0);
         assertEquals("conflict",publicOnly.status());
-        var assisted=plan(withFeeder("start",at(15,56),"总统府",at(18,30)),0);
+        var assisted=plan(withFeeder("扬州·瘦西湖","start",at(15,44),"总统府",at(18,30)),0);
         assertEquals("CONNECTED",assisted.segments().getFirst().feeder().status());
         assertEquals("C3868",assisted.rail().ticket().number());
         assertTrue(assisted.latestStart().isAfter(publicOnly.latestStart()));
-        var impossible=plan(withFeeder("both",at(16,5),"总统府",at(18,30)),0);
+        var impossible=plan(withFeeder("扬州·瘦西湖","both",at(16,5),"总统府",at(18,30)),0);
         assertEquals("conflict",impossible.status());
         assertTrue(impossible.segments().isEmpty());
+    }
+
+    @Test void aWalkableFeederCannotMoveTheLatestDepartureOrEraseAMissedTicket() {
+        var p=withFeeder("both",at(15,44),"总统府",at(18,30));
+        var regular=plan(p,0);
+        assertEquals(at(15,51),regular.latestStart());
+        assertNull(regular.latestTaxi());
+        var delayed=plan(p,10);
+        assertEquals(-103L,delayed.spareSeconds());
+        assertEquals("conflict",delayed.status());
+        assertEquals("UNRESOLVED",delayed.segments().getFirst().feeder().status());
+        assertTrue(delayed.issues().stream().anyMatch(i->i.code().equals("MISSED_ENTRY")));
+        assertEquals("C3868",delayed.plan().ticket().number());
+        assertNull(delayed.segments().getFirst().routes().routes().getFirst().taxi());
+        var late=plan(withFeeder("both",at(15,56),"总统府",at(18,30)),0);
+        assertEquals("conflict",late.status());
+        assertTrue(late.segments().isEmpty());
+    }
+
+    @Test void sameTicketAndDelayCanUseAShortTaxiUnderATighterWalkingBudget() {
+        var p=withFeeder("both",at(15,44),"总统府",at(18,30));
+        var limited=new TravelPlan(p.title(),p.origin(),p.startAt(),1000,p.maxTransfers(),p.ticket(),p.visits(),p.taxi());
+        var saved=plan(limited,10);
+        var leg=saved.segments().getFirst();
+        assertEquals("ENTRY",leg.feeder().status());
+        assertEquals("C3868",saved.plan().ticket().number());
+        assertTrue(saved.spareSeconds()>0);
+        assertTrue(saved.walked()<=1000);
+        assertTrue(leg.routes().routes().getFirst().taxi().rideSeconds()<600);
+        assertTrue(saved.latestTaxi().toStation());
+        assertEquals("conflict",plan(p,10).status());
     }
 
     @Test void archivedTicketIsPinnedAndAdvanceChangesTheDeadline() {

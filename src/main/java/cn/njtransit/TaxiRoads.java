@@ -81,7 +81,7 @@ final class TaxiRoads {
         return choices;
     }
 
-    Link route(List<Curb> from,List<Curb> to,int limit,String city,boolean start) {
+    Link route(List<Curb> from,List<Curb> to,int limit,String city,boolean start,Integer directMeters) {
         if(from.isEmpty() || to.isEmpty())return null;
         End best=null;
         // Keep the walking constraint exact at both ends. Curbs with a different
@@ -96,7 +96,7 @@ final class TaxiRoads {
             }
         }
         if(!shared.isEmpty())best=search(shared,to,best);
-        if(best==null || best.last.distance<500)return null;
+        if(best==null || best.last.distance<=0)return null;
         var shape=new ArrayList<Point>();
         for(var step=best.last;step!=null;step=step.prev)shape.add(point(step.id));
         Collections.reverse(shape);
@@ -104,7 +104,8 @@ final class TaxiRoads {
         var last=best.curb.walk;
         int seconds=(int)Math.ceil(best.last.elapsed-first.seconds());
         var car=new Leg(Mode.TAXI,start?Taxi.START:Taxi.END,first.to(),last.from(),city,
-                seconds,(int)Math.ceil(best.last.distance),Taxi.PICKUP_SECONDS,"","",List.copyOf(shape),false);
+                seconds,(int)Math.ceil(best.last.distance),Taxi.PICKUP_SECONDS,"","",List.copyOf(shape),false,
+                List.of(),-1,null,new Taxi.Walking(directMeters,first.meters()+last.meters()));
         return new Link(first,car,last);
     }
 
