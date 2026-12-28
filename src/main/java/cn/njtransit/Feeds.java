@@ -24,7 +24,13 @@ class Feeds {
             boolean serves=false;
             for (var name : platform.path("lines"))
                 if (normalize(name.asText()).equals(normalize(Region.bare(key.line())))) serves=true;
-            if (serves) hits.addAll(parseArrivals(station(key,id),key,now));
+            if (serves) {
+                try { hits.addAll(parseArrivals(station(key,id),key,now)); }
+                catch (ProviderError failure) {
+                    // A secondary platform failure must not erase a valid same-direction ETA.
+                    if (hits.isEmpty()) throw failure;
+                }
+            }
         }
         return List.copyOf(hits);
     }
@@ -55,7 +61,9 @@ class Feeds {
                 if (status.contains("已过") || status.contains("暂无")) continue;
                 long epoch=bus.path("arrival_timestamp").asLong();
                 try {
-                    Instant eta=epoch>0 ? Instant.ofEpochMilli(epoch) :
+                    // Different provider snapshots use seconds or milliseconds since epoch.
+                    Instant eta=epoch>=1_000_000_000_000L ? Instant.ofEpochMilli(epoch) :
+                            epoch>=1_000_000_000L ? Instant.ofEpochSecond(epoch) :
                             LocalDateTime.parse(bus.path("arrival_time").asText().replace(' ','T')).atZone(Planner.ZONE).toInstant();
                     if (!eta.isBefore(now) && eta.isBefore(now.plusSeconds(3*3600))) hits.add(eta);
                 } catch (DateTimeParseException ignored) {}

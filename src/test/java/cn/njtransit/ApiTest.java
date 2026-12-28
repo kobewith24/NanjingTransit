@@ -137,6 +137,73 @@ class ApiTest {
         mvc.perform(get("/api/routes").param("rail","other")).andExpect(status().isBadRequest());
     }
 
+    @Test void shortWorkingStopsAtItsSectionBoundary() throws Exception {
+        mvc.perform(get("/api/routes").param("origin","南京南站").param("destination","西善桥")
+                        .param("mode","forecast").param("departure","2026-12-14T22:22")
+                        .param("maxWalk","0").param("arriveBy","2026-12-14T22:55"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.routes[0].transfers").value(1))
+                .andExpect(jsonPath("$.routes[0].steps[0].direction").value("刘村"))
+                .andExpect(jsonPath("$.routes[0].steps[0].to").value("永初路"));
+        mvc.perform(get("/api/routes").param("origin","南京南站").param("destination","高家冲")
+                        .param("mode","forecast").param("departure","2026-12-14T22:22")
+                        .param("maxWalk","0").param("arriveBy","2026-12-15T00:30"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.routes").isEmpty());
+    }
+
+    @Test void arrivingBeforeMidnightDoesNotLoseTheMorningAirportCoach() throws Exception {
+        mvc.perform(get("/api/routes").param("origin","南京南站").param("destination","常州北站")
+                        .param("mode","forecast").param("rail","off").param("departure","2026-12-14T22:47")
+                        .param("maxWalk","3000"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.routes[0].transfers").value(2))
+                .andExpect(jsonPath("$.routes[0].steps[2].coachConnection.referenceOnly").value(true))
+                .andExpect(jsonPath("$.routes[0].steps[2].board").value("2026-12-15T02:15:00Z"))
+                .andExpect(jsonPath("$.routes[0].overnightWaitSeconds").value(org.hamcrest.Matchers.greaterThan(8*3600)));
+    }
+
+    @Test void widerWalkLimitRetainsTheCatchableYangzhouConnection() throws Exception {
+        for (var limit : java.util.List.of("750","1000")) {
+            mvc.perform(get("/api/routes").param("origin","扬州·个园").param("destination","夫子庙")
+                            .param("mode","forecast").param("departure","2026-12-14T08:00")
+                            .param("maxWalk",limit).param("arriveBy","2026-12-14T11:02").param("maxTransfers","3"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.routes[0].seconds").value(10875))
+                    .andExpect(jsonPath("$.routes[0].walkMeters").value(738))
+                    .andExpect(jsonPath("$.routes[0].steps[5].railConnection.trainNumber").value("D2857"))
+                    .andExpect(jsonPath("$.routes[0].steps[5].railConnection.entrySeconds").value(1800))
+                    .andExpect(jsonPath("$.routes[0].steps[5].railConnection.spareSeconds").value(99));
+        }
+    }
+
+    @Test void afterTheLateArrivalUseThePublishedMetroConnection() throws Exception {
+        mvc.perform(get("/api/routes").param("origin","扬州·个园").param("destination","夫子庙")
+                        .param("mode","forecast").param("departure","2026-12-14T20:35"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.routes[0].seconds").value(10155))
+                .andExpect(jsonPath("$.routes[0].steps[3].railConnection.trainNumber").value("C3251"))
+                .andExpect(jsonPath("$.routes[0].steps[6].line").value("地铁3号线"))
+                .andExpect(jsonPath("$.routes[0].transfers").value(2))
+                .andExpect(jsonPath("$.routes[0].overnightWaitSeconds").value(0));
+    }
+
+    @Test void equalArrivalsBalanceAccessWhileExplicitTransferPreferenceStillWins() throws Exception {
+        for(var preference:java.util.List.of("fast","transfers")) {
+            boolean fast=preference.equals("fast");
+            mvc.perform(get("/api/routes").param("origin","扬州市图书馆").param("destination","南京南站")
+                            .param("mode","forecast").param("departure","2026-12-14T10:30").param("preference",preference))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.routes[0].seconds").value(11880))
+                    .andExpect(jsonPath("$.routes[0].transfers").value(fast?1:0))
+                    .andExpect(jsonPath("$.routes[0].walkMeters").value(fast?727:3196));
+        }
+    }
+
+    @Test void afterLastTrainTheNextOpeningBeatsAnOvernightDetour() throws Exception {
+        mvc.perform(get("/api/routes").param("origin","南京南站").param("destination","禄口机场")
+                        .param("mode","forecast").param("departure","2026-12-14T23:55"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.routes[0].transfers").value(0))
+                .andExpect(jsonPath("$.routes[0].steps[0].line").value("地铁S1号线"))
+                .andExpect(jsonPath("$.routes[0].steps[0].board").value("2026-12-14T22:00:00Z"))
+                .andExpect(jsonPath("$.routes[0].overnightWaitSeconds").value(21900));
+    }
+
     @Test void stationToStationHandlesZeroOutdoorWalkingAndExitTime() throws Exception {
         mvc.perform(get("/api/routes").param("origin","南京南站").param("destination","常州北站")
                         .param("mode","forecast").param("rail","only").param("maxWalk","0")

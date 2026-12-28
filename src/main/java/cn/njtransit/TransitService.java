@@ -118,7 +118,7 @@ class TransitService {
             var candidates=search(start,end,maxWalk,when,forecast,notes,preference,calendar,trains,policy.equals("only"));
             var options=Planner.rank(candidates,when,Map.of(),Map.of(),maxWalk,preference,forecast,observed,false,calendar,limits);
             notes.add("公交线路历史不足时，南京、扬州、镇江、常州分别采用本市 2026 年 11 月 26 日至 12 月 6 日及 2025 年同期道路指数。滁州、马鞍山、宣城缺少分时指数，按基础车程估算。");
-            notes.add("地铁按历史班距的一半估算候车。高峰班距缩短时，地铁方案可能更快。拥挤排队、临时加班车与景区管制尚未建模。");
+            notes.add("南京地铁按站点和方向核对常规首末班，日间按分时班距估算候车。节假日调整、临时加班车和排队时间请另行核实。");
             notes.add("公交按同线路、同方向、同站点、同小时匹配至少 3 个工作日、周末或同名节日的观测。假期缺样时借用周末路况，地铁用平峰班距。");
             notes.add("地面步行按 OSM 路网计算。站内通道和接路距离为估算，未计信号灯等待。首尾接驳不足 50 米忽略，换乘时间照计。");
             if(options.isEmpty()) notes.add("现有线网与班表中未找到满足全部条件的路线，跨市接驳记录可能不完整。");
@@ -200,7 +200,8 @@ class TransitService {
         history.submit(observations);
         if(!keys.isEmpty() && arrivals.isEmpty()) notes.add("本次未取得可用的实时公交班次。公交候车按参考班次或班距估算。");
         if (!traffic || !onlineRoutes) notes.add("独立道路路速未启用。");
-        notes.add("未取得实时班次时，部分跨市公交参考历史班距或时刻表，枢纽线路优先参考公开发车表或班距，其余公交默认候车 6 分钟，地铁默认 3 分钟。");
+        notes.add("公交优先参考可赶上的到站预报和班表，缺少资料时默认候车 6 分钟。");
+        if (!onlineRoutes) notes.add("本地地铁按分时班距估算候车，南京地铁按站点和方向核对常规首末班。节假日及临时调整请另行核实。");
         // Start from response-time rather than an already elapsed upstream-fetch instant.
         Instant now=clock.instant();
         var options=Planner.rank(candidates,now,arrivals,roads,maxWalk,preference,null,now,!onlineRoutes,calendar,limits);

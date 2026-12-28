@@ -37,6 +37,14 @@ final class Coaches {
                 int seconds = trip.time().toSecondOfDay() - at.toLocalTime().toSecondOfDay();
                 return new BorderBus.Wait(seconds, sourceNote + " · 预留 10 分钟进站");
             }
+            // Only the airport reference timetable recurs daily. Arriving just
+            // before midnight cannot be worse than reaching the same stop at 00:01.
+            if (airportTable() && !trips.isEmpty() && Planner.night(ready)) {
+                var first=at.toLocalDate().plusDays(1).atTime(trips.getFirst().time()).atZone(Planner.ZONE);
+                int seconds=Math.toIntExact(first.toEpochSecond()-ready.getEpochSecond());
+                if (!first.toInstant().isBefore(ready.plusSeconds(ENTRY_SECONDS)))
+                    return new BorderBus.Wait(seconds,"机场班车 · 次日首班 · "+day+" 常规表参考 · 资格和开行待核实 · 预留 10 分钟进站");
+            }
             return new BorderBus.Wait(-1, trips.isEmpty() ? "缺少该乘车日班次" : "已过可赶上的末班");
         }
     }

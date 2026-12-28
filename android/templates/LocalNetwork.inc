@@ -51,6 +51,7 @@
             if(in.read()!=-1)throw new IOException("线网数据格式不匹配");
         }
         linesAt=indexLines();
+        transferOrigins=indexTransfers();
         places=new PlaceIndex(stops,metro.keySet(),id->Arrays.stream(linesAt[id])
                 .mapToObj(i->Region.bare(lines.get(i).name)).min(String::compareTo).orElse("站点"));
     }

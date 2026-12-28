@@ -95,6 +95,37 @@ class PlannerTest {
         assertFalse(new HubTime.ServiceDay(time.toLocalDate(),day.table()).withinWindow(time.toInstant(),0));
         assertFalse(day.withinWindow(time.plusHours(5).toInstant(),0));
     }
+    @Test void arrivalsInSecondsAndMillisecondsAreFilteredByTheSameClock() throws Exception {
+        var eta=now.plusSeconds(240);
+        var data=json.readTree("""
+            {"code":0,"data":{"city":"南京","station":"明故宫","updated_at":"2026-12-01 08:30:00",
+             "lines":[{"line":"65路","terminal":"宁工新寓","buses":[
+              {"arrival_timestamp":%d},{"arrival_timestamp":"%d"},{"arrival_timestamp":%d},
+              {"arrival_timestamp":%d},{"arrival_timestamp":%d,"status":"已过站"}]}]}}
+            """.formatted(eta.getEpochSecond(),eta.toEpochMilli(),eta.plusSeconds(30).getEpochSecond(),
+                    now.minusSeconds(1).getEpochSecond(),eta.plusSeconds(42).getEpochSecond()));
+        assertEquals(List.of(eta,eta.plusSeconds(30)),Feeds.parseArrivals(data,Corridor.BUS,now));
+    }
+
+    @Test void aMissedObservationDoesNotCancelLaterTimetabledBuses() {
+        var start=LocalDateTime.parse("2026-12-14T08:38").atZone(Planner.ZONE).toInstant();
+        var bus=new Leg(Mode.BUS,"扬州·10路","A","B","公交四公司",300,1300,360,
+                "0540","1740",List.of(),false,List.of(),0);
+        var key=new BusKey(bus.from(),bus.line(),bus.direction());
+        var route=new Candidate(List.of(Amap.walk("出发地","A",180,210),bus));
+        var observed=List.of(start.plusSeconds(120));
+        var next=Planner.rank(List.of(route),start,Map.of(key,observed),Map.of(),500,"fast").getFirst().steps().getLast();
+        assertEquals(LocalTime.of(9,10),next.board().atZone(Planner.ZONE).toLocalTime());
+        assertTrue(next.waitSource().contains("发车表"));
+        var later=List.of(start.plusSeconds(270),start.plusSeconds(120));
+        var live=Planner.rank(List.of(route),start,Map.of(key,later),Map.of(),500,"fast").getFirst().steps().getLast();
+        assertEquals(start.plusSeconds(270),live.board());
+        assertEquals("到站预报",live.waitSource());
+        var evening=start.plusSeconds(9*3600);
+        assertTrue(Planner.rank(List.of(route),evening,Map.of(key,List.of(evening.plusSeconds(120))),
+                Map.of(),500,"fast").isEmpty());
+    }
+
     @Test void feedsIgnoreOtherDirectionsAndStaleSnapshots() throws Exception {
         var data=json.readTree("""
           {"code":0,"data":{"city":"南京","station":"明故宫","updated_at":"2026-12-01 08:30:00","lines":[

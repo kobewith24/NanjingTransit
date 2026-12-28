@@ -5,7 +5,7 @@ from pack_data import HERE, OUT, SHARED
 
 GENERATED = OUT / "shared/cn/njtransit"
 NAMES = """AreaAccess BorderBus CoachCalendar Coaches Feeds FootGraph Forecast History
-HubTime LiveQuery LocalNetwork Model NingmaExpress ObservationStore PlaceIndex Planner
+HubTime LiveQuery LocalNetwork MetroTimetable Model NingmaExpress ObservationStore PlaceIndex Planner
 RailGeometry RailService RailStation RailTimetable Region RoadProfile ServiceNotices
 TransitService TravelDay""".split()
 
@@ -26,6 +26,7 @@ def adapt(name,s):
         s=block(s,"    private List<WalkLink> transfers(", "    List<Candidate> routes(",
                 "    private List<WalkLink> transfers(int id) { return transfers.get(id); }")
         s=s.replace("new java.util.concurrent.ConcurrentHashMap<>()","new HashMap<>()")
+        s=s.replace("changes.get(sourceStop)","transfers.get(sourceStop)")
     if name=="FootGraph":
         s=block(s,"    private final Point[] nodes;", "    static double distance(",template(name))
         s=s.replace("tiles.getOrDefault(tile(p,i,j),List.of())","bucket(tile(p,i,j))")
@@ -71,7 +72,7 @@ def adapt(name,s):
         s=block(s,"        if(traffic && onlineRoutes) {", "        for(var key:jobs.keySet())")
         s=block(s,"        for(var l:roadJobs.keySet())", "        if(live.timedOut())")
         s=s.replace('            metrics.counter("transit.live.timeout").increment();','')
-        s=s.replace("if (!traffic || !onlineRoutes) ","")
+        s=s.replace("if (!traffic || !onlineRoutes) ","").replace("if (!onlineRoutes) notes.add(", "notes.add(")
         s=s.replace("null,now,!onlineRoutes,calendar","null,now,true,calendar")
         s=s.replace('onlineRoutes?"GCJ02":"WGS84"','"WGS84"')
         s=s[:s.index("    private List<Candidate> cityRoutes(")]+'}\n'

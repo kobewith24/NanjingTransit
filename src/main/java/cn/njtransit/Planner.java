@@ -50,7 +50,7 @@ final class Planner {
         Comparator<Option> sort = switch (preference) {
             case "walk" -> Comparator.comparingInt(Option::walkMeters).thenComparing(byTime);
             case "transfers" -> Comparator.comparingInt(Option::transfers).thenComparing(byTime);
-            default -> byTime;
+            default -> byTime.thenComparingInt(Option::walkMeters);
         };
         Map<String, Option> options = new LinkedHashMap<>();
         for (Candidate candidate : candidates) {
@@ -65,21 +65,42 @@ final class Planner {
                 options.merge(identity,option,(a,b)->sort.compare(a,b)<=0?a:b);
             }
         }
+        // A trip that needs the next morning's service should not displace
+        // a continuous alternative solely because it saves a walk or a transfer.
+        int continuous=options.values().stream().filter(o->o.overnightWaitSeconds()==0)
+                .mapToInt(Option::seconds).min().orElse(Integer.MAX_VALUE);
+        options.values().removeIf(o->o.seconds()>=continuous && o.overnightWaitSeconds()>0);
         // A detour between the same platforms adds no benefit when a direct ride
         // takes less time with no extra walking. Keep other modes and trade-offs.
         var direct=options.values().stream().filter(o->o.transfers()==0).toList();
         // Present the best feeder for each scheduled trip under the chosen preference.
         var seenTrips=new HashSet<String>();
+        // For an identical arrival on the same ticket, avoid walking for half an
+        // hour just to spend less time in the station. Count local waits as well
+        // so a tiny saving in distance need not introduce another bus change.
+        var feeder=preference.equals("fast") ? Comparator.comparingInt(Option::seconds)
+                .thenComparingInt(Planner::accessSeconds).thenComparing(sort) : sort;
         var reference=new EnumMap<Ticket,Option>(Ticket.class);
         for(var option:options.values())reference.merge(ticket(option),option,
                 (a,b)->byTime.compare(a,b)<=0?a:b);
         var ordered=options.values().stream()
                 .filter(o->preference.equals("walk") && o.walkMeters()<reference.get(ticket(o)).walkMeters()
-                        || !detour(o,reference.get(ticket(o)))).filter(o->!redundantTransfer(o,direct)).sorted(sort)
+                        || !detour(o,reference.get(ticket(o)))).filter(o->!redundantTransfer(o,direct)).sorted(feeder)
                 .filter(o->ticket(o)==Ticket.NONE || seenTrips.add(o.steps().stream()
                         .filter(s->Coaches.paid(s.line()) || s.mode()==Mode.RAIL).map(s->s.line()+s.board()+s.from()+s.to())
                         .reduce("",String::concat))).toList();
-        return ordered.stream().limit(OPTION_LIMIT).toList();
+        return ordered.stream().sorted(sort).limit(OPTION_LIMIT).toList();
+    }
+
+    private static int accessSeconds(Option trip) {
+        int seconds=0;
+        for (var step:trip.steps()) {
+            if (step.mode()==Mode.WALK)
+                seconds+=Math.toIntExact(Duration.between(step.board(),step.end()).toSeconds());
+            else if (step.railConnection()==null && step.coachConnection()==null)
+                seconds+=step.waitSeconds();
+        }
+        return seconds;
     }
 
     // Do not reward a large geographic detour for saving a short walk.
@@ -153,6 +174,7 @@ final class Planner {
                 continue;
             }
             Instant board = cursor;
+            Instant observedBoard = null;
             HubTime.Run scheduled = null;
             HubTime service = null;
             HubTime.ServiceDay operating = null;
@@ -164,8 +186,18 @@ final class Planner {
                 service = operating.table();
                 if (ServiceNotices.blocksBoarding(leg.line(),leg.from(),leg.to(),operating.date())) return null;
                 if (service != null && service.waitSeconds() < 0) return null;
-                if (leg.offsetSeconds() >= 0 && service != null && service.times().length > 0
-                        && (forecast != null || arrivals.getOrDefault(new BusKey(leg.from(),leg.line(),leg.direction()),List.of()).isEmpty())) {
+                if (forecast == null) {
+                    var feed=arrivals.get(new BusKey(leg.from(),leg.line(),leg.direction()));
+                    if (feed!=null && !feed.isEmpty()) {
+                        var ready=cursor;
+                        observedBoard=feed.stream().filter(t->!t.isBefore(ready)).min(Instant::compareTo).orElse(null);
+                        // The feed only lists approaching vehicles. A later, timed run may
+                        // still serve the stop when the passenger finishes the transfer.
+                        if (observedBoard==null && (leg.offsetSeconds()<0 || service==null || service.times().length==0))
+                            return null;
+                    }
+                }
+                if (leg.offsetSeconds() >= 0 && service != null && service.times().length > 0 && observedBoard==null) {
                     scheduled = service.nextRun(cursor,leg.offsetSeconds(),city,operating.date());
                     if (scheduled == null) return null;
                 }
@@ -188,6 +220,15 @@ final class Planner {
                 board = cursor.plusSeconds(waitSeconds).truncatedTo(java.time.temporal.ChronoUnit.SECONDS);
                 wait = "宁马快车 · 两端按公布发车时刻，中途按车程推算";
                 ride = "按站距和五站停靠估算";
+            } else if (leg.mode()==Mode.METRO && leg.offsetSeconds()>=0) {
+                // Recheck the actual platform time after any real-time feeder update.
+                var next=MetroTimetable.next(leg.line(),leg.direction(),leg.from(),cursor,leg.first(),leg.last());
+                if (next==null) return null;
+                var estimate=Forecast.metroEstimate(leg,cursor);
+                boardings++;
+                board=next.at();
+                wait=next.basis().isEmpty()?estimate.waitSource():next.basis();
+                ride=estimate.rideSource();
             } else if (scheduled != null) {
                 boardings++;
                 board = scheduled.at(leg.offsetSeconds());
@@ -203,12 +244,8 @@ final class Planner {
                 if (!inService(board,leg.first(),leg.last())) return null;
             } else {
                 boardings++;
-                List<Instant> feed = arrivals.get(new BusKey(leg.from(),leg.line(),leg.direction()));
-                if (feed != null && !feed.isEmpty()) {
-                    Instant ready = cursor;
-                    board = feed.stream().filter(t -> !t.isBefore(ready)).min(Instant::compareTo).orElse(null);
-                    // No further observed vehicle: this candidate cannot promise a catchable departure.
-                    if (board == null) return null;
+                if (observedBoard != null) {
+                    board = observedBoard;
                     wait = "到站预报";
                 } else {
                     var estimate=BorderBus.estimate(leg.line(),leg.direction(),cursor,leg.waitEstimate(),leg.first(),service);
@@ -217,7 +254,7 @@ final class Planner {
                     wait=estimate.note();
                 }
                 boolean knownWindow = validClock(leg.first()) && validClock(leg.last());
-                if ((knownWindow || feed == null || feed.isEmpty()) && !inService(board, leg.first(), leg.last())) return null;
+                if ((knownWindow || observedBoard == null) && !inService(board, leg.first(), leg.last())) return null;
                 Road traffic = roads.get(leg);
                 if (traffic != null) { duration = traffic.seconds(); ride = traffic.source(); }
                 else if(localRoad && leg.mode()==Mode.BUS && !leg.line().equals("扬州·仪征99路")){
